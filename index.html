@@ -57,6 +57,8 @@
   .sbtn.sec { background:transparent; border:1.5px solid #4c7d67; color:var(--testo); }
   .sbtn:disabled { opacity:.35; }
   .extra { border-top:1px solid #23402f; padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:8px; }
+  .trucchi { display:grid; gap:8px; }
+  .trucchi .sbtn { text-align:left; }
   .extra small { opacity:.7; line-height:1.35; }
   #msg { min-height:1.2em; margin-top:8px; font-size:.88rem; color:#9ff0c6; }
 </style>
@@ -88,9 +90,15 @@
     <div class="sheetHead"><b>Stati salvati</b><button id="chiudiPannello" aria-label="Chiudi">✕</button></div>
     <div id="slots"></div>
     <div class="extra">
-      <b>Extra</b>
-      <button id="caramelle" class="sbtn">🍬 999 Caramelle Rare nella borsa</button>
-      <small>Funziona durante la partita, mentre puoi muovere il personaggio. Poi salva in uno slot per tenerle.</small>
+      <b>Trucchi</b>
+      <div class="trucchi">
+        <button class="sbtn" data-t="pietre">🪨 99 Pietre evolutive (tutte e 6)</button>
+        <button class="sbtn" data-t="caramelle">🍬 999 Caramelle Rare</button>
+        <button class="sbtn" data-t="master">🟣 99 Master Ball</button>
+        <button class="sbtn" data-t="cure">💊 99 Ricarica Totale + 99 Revitalizzante Max</button>
+        <button class="sbtn" data-t="soldi">💰 Soldi al massimo (999.999)</button>
+      </div>
+      <small>Usali durante la partita, mentre puoi muovere il personaggio, poi salva in uno slot. Le Caramelle oltre 99 nello Zaino si vedono come "×?9": è normale.</small>
     </div>
     <div id="msg"></div>
   </div>
@@ -282,10 +290,13 @@ document.getElementById("statiBtn").onclick = apriPannello;
 document.getElementById("chiudiPannello").onclick = chiudiPannello;
 document.getElementById("pannello").addEventListener("click", (e) => { if (e.target.id === "pannello") chiudiPannello(); });
 
-// ---------- 999 Caramelle Rare: modifica diretta della borsa nella memoria del gioco ----------
+// ---------- Trucchi: modifica diretta della borsa nella memoria del gioco (Smeraldo, Gen 3) ----------
 // Lo stato mGBA (dentro l'involucro RetroArch "RASTATE") contiene IWRAM a +0x19000 e WRAM a +0x21000.
 // In IWRAM ci sono i puntatori ai blocchi di salvataggio: SaveBlock1 (borsa, soldi) e SaveBlock2 (chiave di cifratura).
-function aggiungiCaramelle(stato) {
+const TASCHE = { strumenti: { off: 0x560, n: 30 }, ball: { off: 0x650, n: 16 } };
+const OGGETTI = { MASTER_BALL: 1, RICARICA_TOTALE: 19, REVITALIZZANTE_MAX: 25, CARAMELLA_RARA: 68,
+  PIETRASOLARE: 93, PIETRALUNARE: 94, PIETRAFOCAIA: 95, PIETRATUONO: 96, PIETRAIDRICA: 97, PIETRAFOGLIA: 98 };
+function apriMemoria(stato) {
   const st = new Uint8Array(stato);
   const dv = new DataView(st.buffer, st.byteOffset, st.byteLength);
   let base = -1;
@@ -297,46 +308,57 @@ function aggiungiCaramelle(stato) {
   const IW = base + 0x19000, EW = base + 0x21000, EWSZ = 0x40000;
   const r32 = (o) => dv.getUint32(o, true);
   const inEw = (p, extra) => p >= 0x02000000 && p + extra < 0x02000000 + EWSZ;
-  let sb1 = -1, key = 0;
   for (let o = 0; o < 0x8000 - 8; o += 4) {
     const p1 = r32(IW + o), p2 = r32(IW + o + 4);
-    if (!inEw(p1, 0x600) || !inEw(p2, 0xB0)) continue;
+    if (!inEw(p1, 0x800) || !inEw(p2, 0xB0)) continue;
     const k = r32(EW + (p2 - 0x02000000) + 0xAC);
-    const soldi = (r32(EW + (p1 - 0x02000000) + 0x490) ^ k) >>> 0;
+    const sb1 = EW + (p1 - 0x02000000);
+    const soldi = (r32(sb1 + 0x490) ^ k) >>> 0;
     if (soldi > 999999) continue;
-    // controllo di coerenza sulla tasca Strumenti
-    const pk = EW + (p1 - 0x02000000) + 0x560;
     let ok = true;
-    for (let i = 0; i < 30 && ok; i++) {
-      const id = dv.getUint16(pk + i * 4, true), q = dv.getUint16(pk + i * 4 + 2, true) ^ (k & 0xFFFF);
+    for (const t of Object.values(TASCHE)) for (let i = 0; i < t.n && ok; i++) {
+      const id = dv.getUint16(sb1 + t.off + i * 4, true), q = dv.getUint16(sb1 + t.off + i * 4 + 2, true) ^ (k & 0xFFFF);
       if (id > 400 || (id !== 0 && q > 999)) ok = false;
     }
-    if (ok) { sb1 = EW + (p1 - 0x02000000); key = k & 0xFFFF; break; }
+    if (ok) return { st, dv, sb1, key: k >>> 0 };
   }
-  if (sb1 < 0) throw new Error("borsa non trovata");
-  const RARE = 0x44, QTA = 999, pocket = sb1 + 0x560;
-  let slot = -1;
-  for (let i = 0; i < 30; i++) if (dv.getUint16(pocket + i * 4, true) === RARE) { slot = i; break; }
-  if (slot < 0) for (let i = 0; i < 30; i++) if (dv.getUint16(pocket + i * 4, true) === 0) { slot = i; break; }
-  if (slot < 0) throw new Error("borsa piena");
-  dv.setUint16(pocket + slot * 4, RARE, true);
-  dv.setUint16(pocket + slot * 4 + 2, QTA ^ key, true);
-  return st;
+  throw new Error("borsa non trovata");
 }
-document.getElementById("caramelle").onclick = () => {
-  const emu = window.EJS_emulator;
-  try {
-    const gm = emu.gameManager;
-    const nuovo = aggiungiCaramelle(gm.getState());
-    gm.loadState(nuovo);
-    chiudiPannello();
-    emu.displayMessage("999 Caramelle Rare nello Zaino!");
-  } catch (e) {
-    const t = String(e && e.message || e);
-    msg(t.includes("borsa piena") ? "La tasca Strumenti è piena: libera uno spazio e riprova."
-      : "Non riesco a trovare lo Zaino: entra nella partita (non nel menu iniziale) e riprova.");
-  }
+function metti(m, tasca, id, qta) {
+  const t = TASCHE[tasca], k16 = m.key & 0xFFFF;
+  let slot = -1;
+  for (let i = 0; i < t.n; i++) if (m.dv.getUint16(m.sb1 + t.off + i * 4, true) === id) { slot = i; break; }
+  if (slot < 0) for (let i = 0; i < t.n; i++) if (m.dv.getUint16(m.sb1 + t.off + i * 4, true) === 0) { slot = i; break; }
+  if (slot < 0) throw new Error("borsa piena");
+  m.dv.setUint16(m.sb1 + t.off + slot * 4, id, true);
+  m.dv.setUint16(m.sb1 + t.off + slot * 4 + 2, qta ^ k16, true);
+}
+const TRUCCHI = {
+  pietre: { ok: "99 Pietre evolutive nello Zaino!", fai: (m) => {
+    for (const id of [OGGETTI.PIETRAFOCAIA, OGGETTI.PIETRAIDRICA, OGGETTI.PIETRATUONO, OGGETTI.PIETRAFOGLIA, OGGETTI.PIETRALUNARE, OGGETTI.PIETRASOLARE]) metti(m, "strumenti", id, 99);
+  } },
+  caramelle: { ok: "999 Caramelle Rare nello Zaino!", fai: (m) => metti(m, "strumenti", OGGETTI.CARAMELLA_RARA, 999) },
+  master: { ok: "99 Master Ball nello Zaino!", fai: (m) => metti(m, "ball", OGGETTI.MASTER_BALL, 99) },
+  cure: { ok: "Cure aggiunte allo Zaino!", fai: (m) => { metti(m, "strumenti", OGGETTI.RICARICA_TOTALE, 99); metti(m, "strumenti", OGGETTI.REVITALIZZANTE_MAX, 99); } },
+  soldi: { ok: "Soldi: 999.999 ₽", fai: (m) => m.dv.setUint32(m.sb1 + 0x490, (999999 ^ m.key) >>> 0, true) }
 };
+document.querySelectorAll(".trucchi [data-t]").forEach((btn) => {
+  btn.onclick = () => {
+    const emu = window.EJS_emulator, t = TRUCCHI[btn.dataset.t];
+    try {
+      const gm = emu.gameManager;
+      const m = apriMemoria(gm.getState());
+      t.fai(m);
+      gm.loadState(m.st);
+      chiudiPannello();
+      emu.displayMessage(t.ok);
+    } catch (e) {
+      const s = String(e && e.message || e);
+      msg(s.includes("borsa piena") ? "La tasca dello Zaino è piena: libera qualche spazio e riprova."
+        : "Non riesco a trovare lo Zaino: entra nella partita (non nel menu iniziale) e riprova.");
+    }
+  };
+});
 
 // Recupera lo stato salvato col vecchio pulsante "Salva Stato" del menu e lo mette nel primo slot libero
 async function recuperaVecchioStato() {
