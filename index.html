@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Emulatore GBA</title>
+<style>
+  :root { --verde:#1f8a5b; --verde-scuro:#0f3d2e; --testo:#e9f5ef; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:#08140f; color:var(--testo);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior:none; }
+  #home { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:24px 20px calc(24px + env(safe-area-inset-bottom)); gap:18px; text-align:center;
+    background: radial-gradient(circle at 50% 20%, #1b5e43 0%, #08140f 70%); }
+  .logo { width:84px; height:84px; border-radius:22px; background:linear-gradient(145deg,#2fbf7f,#0f6b45);
+    display:grid; place-items:center; box-shadow:0 10px 30px rgba(47,191,127,.35); }
+  .logo svg { width:52px; height:52px; }
+  h1 { margin:0; font-size:1.6rem; letter-spacing:.3px; }
+  p { margin:0; opacity:.8; line-height:1.45; max-width:340px; font-size:.95rem; }
+  .btn { width:100%; max-width:340px; padding:16px 18px; border-radius:14px; border:0; font-size:1.05rem;
+    font-weight:600; cursor:pointer; color:#fff; background:var(--verde); }
+  .btn.sec { background:transparent; border:1.5px solid rgba(233,245,239,.35); color:var(--testo); }
+  .btn:active { transform:scale(.98); }
+  .hidden { display:none !important; }
+  .nota { font-size:.8rem; opacity:.6; max-width:340px; }
+  #err { color:#ffb4a8; font-size:.9rem; }
+  #gameWrap { position:fixed; inset:0; background:#000; }
+  #game { width:100%; height:100%; }
+  /* Comandi touch: Veloce acceso resta evidenziato */
+  .ejs_virtualGamepad_button.b_veloce { width:90px !important; }
+  .ejs_virtualGamepad_button.ejs_ff_on { background:#1f8a5b !important; border-color:#7ee2b0 !important; color:#fff !important; }
+  .ejs_virtualGamepad_button.b_select, .ejs_virtualGamepad_button.b_start { width:62px !important; }
+  /* Orizzontale: comandi centrati in verticale ai lati dello schermo, niente tagli in alto */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .ejs_virtualGamepad_parent { top:0 !important; bottom:0 !important; height:100% !important; }
+    .ejs_virtualGamepad_left, .ejs_virtualGamepad_right { bottom:calc(50% - 70px) !important; }
+    .ejs_virtualGamepad_button.b_l, .ejs_virtualGamepad_button.b_r { top:-62px !important; }
+    .ejs_virtualGamepad_button.b_select, .ejs_virtualGamepad_button.b_start, .ejs_virtualGamepad_button.b_veloce { top:132px !important; }
+  }
+  #bar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:9999; display:flex; gap:6px; }
+  #bar button { border:0; background:rgba(0,0,0,.5); color:#fff; padding:7px 11px; border-radius:10px; font-size:.82rem; }
+  #pannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
+  .sheet { background:#10231b; color:var(--testo); width:100%; max-width:560px; max-height:100%; overflow:auto; border-radius:16px; padding:14px; border:1px solid #2a4b3d; }
+  .sheetHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:1.05rem; }
+  .sheetHead button { border:0; background:transparent; color:var(--testo); font-size:1.2rem; padding:6px 10px; }
+  .slot { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #23402f; }
+  .slot img, .slot .ph { width:72px; height:48px; border-radius:6px; background:#0a1611; object-fit:contain; flex:none; image-rendering:pixelated; }
+  .slot .info { flex:1; min-width:0; font-size:.85rem; line-height:1.3; }
+  .slot .info b { display:block; font-size:.95rem; }
+  .slot .info span { opacity:.7; }
+  .sbtn { border:0; border-radius:10px; padding:10px 12px; font-size:.88rem; font-weight:600; background:var(--verde); color:#fff; min-height:40px; }
+  .sbtn.sec { background:transparent; border:1.5px solid #4c7d67; color:var(--testo); }
+  .sbtn:disabled { opacity:.35; }
+  .extra { border-top:1px solid #23402f; padding-top:10px; margin-top:4px; display:flex; flex-direction:column; gap:8px; }
+  .extra small { opacity:.7; line-height:1.35; }
+  #msg { min-height:1.2em; margin-top:8px; font-size:.88rem; color:#9ff0c6; }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 64 64" fill="none"><rect x="6" y="16" width="52" height="32" rx="12" fill="#fff" opacity=".95"/>
+      <rect x="22" y="22" width="20" height="14" rx="2" fill="#0f6b45"/>
+      <path d="M13 32h6M16 29v6" stroke="#0f6b45" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="47" cy="30" r="2.4" fill="#0f6b45"/><circle cx="51" cy="35" r="2.4" fill="#0f6b45"/></svg>
+  </div>
+  <h1>Emulatore GBA</h1>
+  <p>Scegli il file del gioco dal telefono: va bene sia il <b>.gba</b> sia lo <b>.zip</b>.</p>
+  <button class="btn hidden" id="riprendi">▶ Riprendi</button>
+  <button class="btn" id="scegli">Scegli il gioco</button>
+  <input type="file" id="file" class="hidden" accept=".gba,.zip,.gb,.gbc,application/zip,application/octet-stream">
+  <div id="err"></div>
+  <p class="nota">Il gioco resta solo su questo telefono: non viene caricato da nessuna parte. Per salvare usa il pulsante 💾 Stati durante il gioco: gli stati restano in questo browser.</p>
+</div>
+
+<div id="gameWrap" class="hidden">
+  <div id="bar"><button id="esci">✕ Esci</button><button id="statiBtn">💾 Stati</button><button id="fs">⤢ Schermo intero</button></div>
+  <div id="game"></div>
+</div>
+
+<div id="pannello" class="hidden" role="dialog" aria-label="Stati salvati">
+  <div class="sheet">
+    <div class="sheetHead"><b>Stati salvati</b><button id="chiudiPannello" aria-label="Chiudi">✕</button></div>
+    <div id="slots"></div>
+    <div class="extra">
+      <b>Extra</b>
+      <button id="caramelle" class="sbtn">🍬 999 Caramelle Rare nella borsa</button>
+      <small>Funziona durante la partita, mentre puoi muovere il personaggio. Poi salva in uno slot per tenerle.</small>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+
+<script>
+// EmulatorJS 4.2.3 + core mGBA, ospitati insieme alla pagina (il visualizzatore blocca i download da altri siti)
+const DATA = new URL("data/", location.href).href;
+
+// --- archivio locale della ROM (IndexedDB), così non serve risceglierla ogni volta ---
+const DB = { name:"gba-rom-store", store:"roms" };
+function openDB() {
+  return new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open(DB.name, 2);
+      r.onupgradeneeded = () => {
+        if (!r.result.objectStoreNames.contains(DB.store)) r.result.createObjectStore(DB.store);
+        if (!r.result.objectStoreNames.contains("stati")) r.result.createObjectStore("stati");
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+}
+async function saveRom(file) {
+  try {
+    const db = await openDB();
+    const buf = await file.arrayBuffer();
+    await new Promise((res, rej) => {
+      const tx = db.transaction(DB.store, "readwrite");
+      tx.objectStore(DB.store).put({ name:file.name, type:file.type, data:buf }, "last");
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) { console.warn("Salvataggio ROM non riuscito", e); }
+}
+async function loadRom() {
+  try {
+    const db = await openDB();
+    return await new Promise((res) => {
+      const r = db.transaction(DB.store).objectStore(DB.store).get("last");
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
+  } catch (e) { return null; }
+}
+
+function nomeGioco(n) {
+  return n.replace(/\.(gba|gbc|gb|zip)$/i, "").replace(/\s*\(www\.[^)]*\)/i, "").trim() || "Gioco";
+}
+
+let avviato = false;
+function avvia(file) {
+  if (avviato) { location.reload(); return; }
+  avviato = true;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("gameWrap").classList.remove("hidden");
+
+  window.EJS_player = "#game";
+  window.EJS_core = "gba";
+  window.EJS_gameUrl = file;
+  window.EJS_gameName = nomeGioco(file.name);
+  window.EJS_pathtodata = DATA;
+  window.EJS_DEBUG_XX = true;          // il pacchetto npm contiene i sorgenti non minificati
+  window.EJS_language = "it-IT";
+  window.EJS_startOnLoaded = true;
+  window.EJS_color = "#1f8a5b";
+  window.EJS_backgroundColor = "#000000";
+  window.EJS_threads = false;
+  // Salva/Carica stato nel browser (i download non sono consentiti dentro l'app)
+  window.EJS_defaultOptions = { "virtual-gamepad": "enabled", "save-state-location": "browser", "save-save-interval": "30" };
+  // I download non funzionano dentro l'app: nascondo i pulsanti che scaricano file; gli stati sono nel pannello "💾 Stati"
+  window.EJS_Buttons = { saveState:false, loadState:false, quickSave:false, quickLoad:false, saveSavFiles:false, screenshot:false, screenRecord:false };
+  window.EJS_VirtualGamepadSettings = [
+    { type:"button", text:"B", id:"b", location:"right", left:10, top:70, bold:true, input_value:0 },
+    { type:"button", text:"A", id:"a", location:"right", left:81, top:40, bold:true, input_value:8 },
+    { type:"dpad", id:"dpad", location:"left", left:"50%", top:"50%", joystickInput:false, inputValues:[4,5,6,7] },
+    { type:"button", text:"L", id:"l", location:"left", left:3, top:-90, bold:true, block:true, input_value:10 },
+    { type:"button", text:"R", id:"r", location:"right", right:3, top:-90, bold:true, block:true, input_value:11 },
+    { type:"button", text:"Select", id:"select", location:"right", left:0, top:135, fontSize:15, block:true, input_value:2 },
+    { type:"button", text:"Start", id:"start", location:"right", left:66, top:135, fontSize:15, block:true, input_value:3 },
+    { type:"button", text:"Veloce", id:"veloce", location:"left", left:18, top:135, fontSize:15, block:true, input_value:27 }
+  ];
+  const s = document.createElement("script");
+  s.src = DATA + "loader.js";
+  s.onerror = () => {
+    document.getElementById("err").textContent = "Impossibile caricare l'emulatore: controlla la connessione e riprova.";
+    document.getElementById("home").classList.remove("hidden");
+    document.getElementById("gameWrap").classList.add("hidden");
+    avviato = false;
+  };
+  document.body.appendChild(s);
+}
+
+const input = document.getElementById("file");
+document.getElementById("scegli").onclick = () => input.click();
+input.onchange = async () => {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  await saveRom(f);
+  avvia(f);
+};
+
+document.getElementById("esci").onclick = () => location.reload();
+
+// ---------- Stati salvati: 5 slot ----------
+const NSLOT = 5;
+function idbStati(mode, fn) {
+  return openDB().then(db => new Promise((res, rej) => {
+    const tx = db.transaction("stati", mode);
+    const r = fn(tx.objectStore("stati"));
+    tx.oncomplete = () => res(r && r.result);
+    tx.onerror = () => rej(tx.error);
+  }));
+}
+const chiave = (n) => (window.EJS_gameName || "gioco") + "#slot" + n;
+const msg = (t) => { document.getElementById("msg").textContent = t; };
+const urlsAperti = [];
+function fmtData(t) {
+  try { return new Date(t).toLocaleString("it-IT", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }); } catch (e) { return ""; }
+}
+async function disegnaSlot() {
+  urlsAperti.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const box = document.getElementById("slots");
+  box.textContent = "";
+  for (let n = 1; n <= NSLOT; n++) {
+    let st = null;
+    try { st = await idbStati("readonly", o => o.get(chiave(n))); } catch (e) {}
+    const row = document.createElement("div"); row.className = "slot";
+    let thumb;
+    if (st && st.img) {
+      thumb = document.createElement("img");
+      const u = URL.createObjectURL(new Blob([st.img], { type: "image/png" })); urlsAperti.push(u);
+      thumb.src = u; thumb.alt = "";
+    } else { thumb = document.createElement("div"); thumb.className = "ph"; }
+    const info = document.createElement("div"); info.className = "info";
+    const t = document.createElement("b"); t.textContent = "Slot " + n;
+    const d = document.createElement("span"); d.textContent = st ? fmtData(st.time) : "vuoto";
+    info.append(t, d);
+    const bs = document.createElement("button"); bs.className = "sbtn"; bs.textContent = "Salva";
+    const bl = document.createElement("button"); bl.className = "sbtn sec"; bl.textContent = "Carica"; bl.disabled = !st;
+    bs.onclick = () => salvaSlot(n);
+    bl.onclick = () => caricaSlot(n);
+    row.append(thumb, info, bs, bl);
+    box.appendChild(row);
+  }
+}
+async function salvaSlot(n) {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.gameManager) return;
+  try {
+    const data = emu.gameManager.getState();
+    const img = ultimaFoto;
+    await idbStati("readwrite", o => o.put({ data: new Uint8Array(data), img: img ? new Uint8Array(img) : null, time: Date.now() }, chiave(n)));
+    msg("Stato salvato nello slot " + n + ".");
+    disegnaSlot();
+  } catch (e) { msg("Salvataggio non riuscito."); }
+}
+async function caricaSlot(n) {
+  const emu = window.EJS_emulator;
+  try {
+    const st = await idbStati("readonly", o => o.get(chiave(n)));
+    if (!st) return;
+    emu.gameManager.loadState(st.data);
+    chiudiPannello();
+    emu.displayMessage("Caricato slot " + n);
+  } catch (e) { msg("Caricamento non riuscito."); }
+}
+let eraInPausa = false, ultimaFoto = null;
+async function apriPannello() {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started) return;
+  eraInPausa = !!emu.paused;
+  ultimaFoto = null;
+  if (!eraInPausa) {
+    // anteprima per lo slot: va catturata mentre il gioco gira
+    try { ultimaFoto = await Promise.race([emu.gameManager.screenshot(), new Promise(r => setTimeout(() => r(null), 1200))]); } catch (e) {}
+    emu.pause();
+  }
+  msg("");
+  document.getElementById("pannello").classList.remove("hidden");
+  disegnaSlot();
+}
+function chiudiPannello() {
+  document.getElementById("pannello").classList.add("hidden");
+  const emu = window.EJS_emulator;
+  if (emu && emu.paused && !eraInPausa) emu.play();
+}
+document.getElementById("statiBtn").onclick = apriPannello;
+document.getElementById("chiudiPannello").onclick = chiudiPannello;
+document.getElementById("pannello").addEventListener("click", (e) => { if (e.target.id === "pannello") chiudiPannello(); });
+
+// ---------- 999 Caramelle Rare: modifica diretta della borsa nella memoria del gioco ----------
+// Lo stato mGBA (dentro l'involucro RetroArch "RASTATE") contiene IWRAM a +0x19000 e WRAM a +0x21000.
+// In IWRAM ci sono i puntatori ai blocchi di salvataggio: SaveBlock1 (borsa, soldi) e SaveBlock2 (chiave di cifratura).
+function aggiungiCaramelle(stato) {
+  const st = new Uint8Array(stato);
+  const dv = new DataView(st.buffer, st.byteOffset, st.byteLength);
+  let base = -1;
+  for (let i = 0; i + 8 < Math.min(st.length, 4096); i++) {
+    if (st[i] === 0x4D && st[i+1] === 0x45 && st[i+2] === 0x4D && st[i+3] === 0x20) { base = i + 8; break; } // "MEM "
+  }
+  if (base < 0) base = 0;
+  if ((dv.getUint32(base, true) & 0xFFFFFF00) !== 0x01000000) throw new Error("formato stato");
+  const IW = base + 0x19000, EW = base + 0x21000, EWSZ = 0x40000;
+  const r32 = (o) => dv.getUint32(o, true);
+  const inEw = (p, extra) => p >= 0x02000000 && p + extra < 0x02000000 + EWSZ;
+  let sb1 = -1, key = 0;
+  for (let o = 0; o < 0x8000 - 8; o += 4) {
+    const p1 = r32(IW + o), p2 = r32(IW + o + 4);
+    if (!inEw(p1, 0x600) || !inEw(p2, 0xB0)) continue;
+    const k = r32(EW + (p2 - 0x02000000) + 0xAC);
+    const soldi = (r32(EW + (p1 - 0x02000000) + 0x490) ^ k) >>> 0;
+    if (soldi > 999999) continue;
+    // controllo di coerenza sulla tasca Strumenti
+    const pk = EW + (p1 - 0x02000000) + 0x560;
+    let ok = true;
+    for (let i = 0; i < 30 && ok; i++) {
+      const id = dv.getUint16(pk + i * 4, true), q = dv.getUint16(pk + i * 4 + 2, true) ^ (k & 0xFFFF);
+      if (id > 400 || (id !== 0 && q > 999)) ok = false;
+    }
+    if (ok) { sb1 = EW + (p1 - 0x02000000); key = k & 0xFFFF; break; }
+  }
+  if (sb1 < 0) throw new Error("borsa non trovata");
+  const RARE = 0x44, QTA = 999, pocket = sb1 + 0x560;
+  let slot = -1;
+  for (let i = 0; i < 30; i++) if (dv.getUint16(pocket + i * 4, true) === RARE) { slot = i; break; }
+  if (slot < 0) for (let i = 0; i < 30; i++) if (dv.getUint16(pocket + i * 4, true) === 0) { slot = i; break; }
+  if (slot < 0) throw new Error("borsa piena");
+  dv.setUint16(pocket + slot * 4, RARE, true);
+  dv.setUint16(pocket + slot * 4 + 2, QTA ^ key, true);
+  return st;
+}
+document.getElementById("caramelle").onclick = () => {
+  const emu = window.EJS_emulator;
+  try {
+    const gm = emu.gameManager;
+    const nuovo = aggiungiCaramelle(gm.getState());
+    gm.loadState(nuovo);
+    chiudiPannello();
+    emu.displayMessage("999 Caramelle Rare nello Zaino!");
+  } catch (e) {
+    const t = String(e && e.message || e);
+    msg(t.includes("borsa piena") ? "La tasca Strumenti è piena: libera uno spazio e riprova."
+      : "Non riesco a trovare lo Zaino: entra nella partita (non nel menu iniziale) e riprova.");
+  }
+};
+
+// Recupera lo stato salvato col vecchio pulsante "Salva Stato" del menu e lo mette nel primo slot libero
+async function recuperaVecchioStato() {
+  const emu = window.EJS_emulator;
+  try {
+    const vecchio = await emu.storage.states.get(emu.getBaseFileName() + ".state");
+    if (!vecchio) return;
+    for (let n = 1; n <= NSLOT; n++) {
+      const st = await idbStati("readonly", o => o.get(chiave(n)));
+      if (!st) {
+        await idbStati("readwrite", o => o.put({ data: new Uint8Array(vecchio), img: null, time: Date.now(), vecchio: true }, chiave(n)));
+        break;
+      }
+    }
+    await emu.storage.states.remove(emu.getBaseFileName() + ".state");
+  } catch (e) { console.warn("recupero stato", e); }
+}
+(function attendiAvvio() {
+  if (window.EJS_emulator && window.EJS_emulator.started) { recuperaVecchioStato(); return; }
+  setTimeout(attendiAvvio, 1000);
+})();
+
+// salva subito il salvataggio di gioco quando l'app va in secondo piano
+document.addEventListener("visibilitychange", () => {
+  try { if (document.hidden && window.EJS_emulator && window.EJS_emulator.started) window.EJS_emulator.gameManager.saveSaveFiles(); } catch (e) {}
+});
+
+// Schermo intero + blocco in orizzontale (dove il telefono/browser lo consente)
+const fsBtn = document.getElementById("fs");
+if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) fsBtn.classList.add("hidden");
+fsBtn.onclick = async () => {
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : el.webkitRequestFullscreen());
+      try { await screen.orientation.lock("landscape"); } catch (e) { /* non supportato: si ruota a mano */ }
+    } else {
+      try { screen.orientation.unlock(); } catch (e) {}
+      await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+    }
+  } catch (e) { fsBtn.classList.add("hidden"); }
+};
+document.addEventListener("fullscreenchange", () => {
+  fsBtn.textContent = document.fullscreenElement ? "⤡ Esci da schermo intero" : "⤢ Schermo intero";
+});
+
+(async () => {
+  const last = await loadRom();
+  if (last && last.data) {
+    const btn = document.getElementById("riprendi");
+    btn.textContent = "▶ Riprendi " + nomeGioco(last.name);
+    btn.classList.remove("hidden");
+    document.getElementById("scegli").classList.add("sec");
+    document.getElementById("scegli").textContent = "Scegli un altro gioco";
+    btn.onclick = () => avvia(new File([last.data], last.name, { type: last.type || "application/octet-stream" }));
+  }
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e)); });
+}
+</script>
+</body>
+</html>
