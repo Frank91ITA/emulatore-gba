@@ -42,8 +42,14 @@
     .ejs_virtualGamepad_button.b_l, .ejs_virtualGamepad_button.b_r { top:-62px !important; }
     .ejs_virtualGamepad_button.b_select, .ejs_virtualGamepad_button.b_start, .ejs_virtualGamepad_button.b_veloce { top:132px !important; }
   }
-  #bar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:9999; display:flex; gap:6px; }
-  #bar button { border:0; background:rgba(0,0,0,.5); color:#fff; padding:7px 11px; border-radius:10px; font-size:.82rem; }
+  #bar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:9999; display:flex; gap:6px; width:max-content; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #bar { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(2, 44px); gap:6px; }
+    #bar .t { display:none; }
+    #bar button { min-height:40px; font-size:1rem; padding:4px; }
+  }
+  @media (orientation: portrait) { #bar { top:calc(100vw * 2 / 3 + 14px); left:50%; transform:translateX(-50%); } }
+  #bar button { border:0; background:rgba(0,0,0,.45); color:#fff; padding:6px 10px; border-radius:10px; font-size:.8rem; min-height:32px; white-space:nowrap; background:rgba(40,60,50,.75); }
   #pannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
   .sheet { background:#10231b; color:var(--testo); width:100%; max-width:560px; max-height:100%; overflow:auto; border-radius:16px; padding:14px; border:1px solid #2a4b3d; }
   .sheetHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; font-size:1.05rem; }
@@ -60,6 +66,29 @@
   .trucchi { display:grid; gap:8px; }
   .trucchi .sbtn { text-align:left; }
   .extra small { opacity:.7; line-height:1.35; }
+  #nuzPannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
+  .switch { display:flex; align-items:center; gap:10px; font-weight:600; padding:6px 0; }
+  .switch input { width:22px; height:22px; accent-color:var(--verde); }
+  .regole { display:block; opacity:.7; line-height:1.35; margin:2px 0 10px; }
+  .capbox { background:#0a1611; border:1px solid #23402f; border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+  .capbox b { font-size:1.6rem; display:block; line-height:1.1; }
+  .capbox span { opacity:.75; font-size:.85rem; }
+  .mon { display:flex; justify-content:space-between; gap:8px; padding:6px 2px; border-top:1px solid #1c3528; font-size:.9rem; }
+  .mon .lv { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .mon.over { color:#ffb4a8; }
+  .mon.morto { opacity:.55; text-decoration:line-through; }
+  .regHead { display:flex; justify-content:space-between; align-items:baseline; margin:14px 0 4px; }
+  .regHead small { opacity:.6; }
+  .zona { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:7px 0; border-top:1px solid #1c3528; }
+  .zona .nome { font-size:.88rem; font-weight:600; }
+  .zona .chi { grid-column:1 / -1; font-size:.8rem; opacity:.8; margin-top:-2px; }
+  .zona.vuota .nome { opacity:.55; font-weight:500; }
+  .chip { border:0; border-radius:999px; padding:6px 12px; font-size:.78rem; font-weight:700; min-height:32px; background:#22392e; color:#cfe9dc; }
+  .chip.catturato { background:#1f8a5b; color:#fff; }
+  .chip.fuggito { background:#8a6d1f; color:#fff; }
+  .chip.morto { background:#7a2b2b; color:#fff; }
+  .chip.doppio { outline:2px solid #ffb4a8; }
+  #nuzMsg { min-height:1em; font-size:.85rem; color:#9ff0c6; margin-top:8px; }
   #msg { min-height:1.2em; margin-top:8px; font-size:.88rem; color:#9ff0c6; }
 </style>
 </head>
@@ -81,8 +110,21 @@
 </div>
 
 <div id="gameWrap" class="hidden">
-  <div id="bar"><button id="esci">✕ Esci</button><button id="statiBtn">💾 Stati</button><button id="fs">⤢ Schermo intero</button></div>
+  <div id="bar"><button id="esci" aria-label="Esci">✕</button><button id="statiBtn" aria-label="Stati">💾<span class="t"> Stati</span></button><button id="nuzBtn" aria-label="Nuzlocke">📋<span class="t"> Nuzlocke</span></button><button id="fs" aria-label="Schermo intero">⤢</button></div>
   <div id="game"></div>
+</div>
+
+<div id="nuzPannello" class="hidden" role="dialog" aria-label="Nuzlocke">
+  <div class="sheet">
+    <div class="sheetHead"><b>Nuzlocke</b><button id="nuzChiudi" aria-label="Chiudi">✕</button></div>
+    <label class="switch"><input type="checkbox" id="nuzOn"> <span>Modalità Nuzlocke attiva</span></label>
+    <small class="regole">Regole: una sola cattura per zona (il primo incontro), un Pokémon esausto è morto, soprannome a tutti, niente livelli oltre il cap del prossimo Capopalestra. L'emulatore controlla la squadra ogni pochi secondi e ti avvisa.</small>
+    <div id="nuzCap" class="capbox"></div>
+    <div id="nuzSquadra"></div>
+    <div class="regHead"><b>Registro zone</b><small>Tocca lo stato per cambiarlo a mano</small></div>
+    <div id="nuzZone"></div>
+    <div id="nuzMsg"></div>
+  </div>
 </div>
 
 <div id="pannello" class="hidden" role="dialog" aria-label="Stati salvati">
@@ -93,12 +135,12 @@
       <b>Trucchi</b>
       <div class="trucchi">
         <button class="sbtn" data-t="pietre">🪨 99 Pietre evolutive (tutte e 6)</button>
-        <button class="sbtn" data-t="caramelle">🍬 999 Caramelle Rare</button>
+        <button class="sbtn" data-t="caramelle">🍬 99 Caramelle Rare</button>
         <button class="sbtn" data-t="master">🟣 99 Master Ball</button>
         <button class="sbtn" data-t="cure">💊 99 Ricarica Totale + 99 Revitalizzante Max</button>
         <button class="sbtn" data-t="soldi">💰 Soldi al massimo (999.999)</button>
       </div>
-      <small>Usali durante la partita, mentre puoi muovere il personaggio, poi salva in uno slot. Le Caramelle oltre 99 nello Zaino si vedono come "×?9": è normale.</small>
+      <small>Usali durante la partita, mentre puoi muovere il personaggio, poi salva in uno slot.</small>
     </div>
     <div id="msg"></div>
   </div>
@@ -320,7 +362,7 @@ function apriMemoria(stato) {
       const id = dv.getUint16(sb1 + t.off + i * 4, true), q = dv.getUint16(sb1 + t.off + i * 4 + 2, true) ^ (k & 0xFFFF);
       if (id > 400 || (id !== 0 && q > 999)) ok = false;
     }
-    if (ok) return { st, dv, sb1, key: k >>> 0 };
+    if (ok) return { st, dv, sb1, key: k >>> 0, sb2: EW + (p2 - 0x02000000), box: inEw(r32(IW + o + 8), 4 + 14 * 30 * 80) ? EW + (r32(IW + o + 8) - 0x02000000) : -1, EW, EWSZ };
   }
   throw new Error("borsa non trovata");
 }
@@ -337,7 +379,7 @@ const TRUCCHI = {
   pietre: { ok: "99 Pietre evolutive nello Zaino!", fai: (m) => {
     for (const id of [OGGETTI.PIETRAFOCAIA, OGGETTI.PIETRAIDRICA, OGGETTI.PIETRATUONO, OGGETTI.PIETRAFOGLIA, OGGETTI.PIETRALUNARE, OGGETTI.PIETRASOLARE]) metti(m, "strumenti", id, 99);
   } },
-  caramelle: { ok: "999 Caramelle Rare nello Zaino!", fai: (m) => metti(m, "strumenti", OGGETTI.CARAMELLA_RARA, 999) },
+  caramelle: { ok: "99 Caramelle Rare nello Zaino!", fai: (m) => metti(m, "strumenti", OGGETTI.CARAMELLA_RARA, 99) },
   master: { ok: "99 Master Ball nello Zaino!", fai: (m) => metti(m, "ball", OGGETTI.MASTER_BALL, 99) },
   cure: { ok: "Cure aggiunte allo Zaino!", fai: (m) => { metti(m, "strumenti", OGGETTI.RICARICA_TOTALE, 99); metti(m, "strumenti", OGGETTI.REVITALIZZANTE_MAX, 99); } },
   soldi: { ok: "Soldi: 999.999 ₽", fai: (m) => m.dv.setUint32(m.sb1 + 0x490, (999999 ^ m.key) >>> 0, true) }
@@ -360,6 +402,224 @@ document.querySelectorAll(".trucchi [data-t]").forEach((btn) => {
   };
 });
 
+// ================= NUZLOCKE (Smeraldo) =================
+// Testo Gen 3 → caratteri (europeo)
+const CARS = (() => {
+  const m = {};
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach((c, i) => m[0xBB + i] = c);
+  "abcdefghijklmnopqrstuvwxyz".split("").forEach((c, i) => m[0xD5 + i] = c);
+  "0123456789".split("").forEach((c, i) => m[0xA1 + i] = c);
+  Object.assign(m, { 0x00:" ", 0xAB:"!", 0xAC:"?", 0xAD:".", 0xAE:"-", 0xB0:"…", 0xB4:"'", 0xB5:"♂", 0xB6:"♀", 0xB8:",", 0xBA:"/",
+    0x01:"À", 0x02:"Á", 0x03:"Â", 0x04:"Ç", 0x05:"È", 0x06:"É", 0x07:"Ê", 0x08:"Ë", 0x09:"Ì", 0x0B:"Î", 0x0C:"Ï", 0x0D:"Ò", 0x0E:"Ó", 0x0F:"Ô",
+    0x11:"Ù", 0x12:"Ú", 0x13:"Û", 0x14:"Ñ", 0x16:"à", 0x17:"á", 0x19:"ç", 0x1A:"è", 0x1B:"é", 0x1C:"ê", 0x1D:"ë", 0x1E:"ì", 0x20:"î", 0x21:"ï",
+    0x22:"ò", 0x23:"ó", 0x24:"ô", 0x26:"ù", 0x27:"ú", 0x28:"û", 0x29:"ñ", 0x53:"PK", 0x54:"MN" });
+  return m;
+})();
+function testoGen3(u8, off, max) {
+  let t = "";
+  for (let i = 0; i < max; i++) { const b = u8[off + i]; if (b === 0xFF) break; t += CARS[b] !== undefined ? CARS[b] : ""; }
+  return t.replace("PKMN", "PKMN");
+}
+function codificaGen3(str) {
+  const inv = {}; for (const k in CARS) inv[CARS[k]] = +k;
+  return Array.from(str).map(c => inv[c]);
+}
+function cercaBytes(hay, needle, from) {
+  const first = needle[0];
+  for (let i = from || 0; i <= hay.length - needle.length; i++) {
+    if (hay[i] !== first) continue;
+    let ok = true;
+    for (let j = 1; j < needle.length; j++) if (hay[i + j] !== needle[j]) { ok = false; break; }
+    if (ok) return i;
+  }
+  return -1;
+}
+// Tabelle lette dal file del gioco: nomi delle specie e delle zone (in italiano)
+let TAB = null;
+function caricaTabelle() {
+  if (TAB) return TAB;
+  const emu = window.EJS_emulator, FS = emu.gameManager.FS;
+  const nome = FS.readdir("/").find(n => /\.gba$/i.test(n));
+  if (!nome) throw new Error("rom");
+  const rom = FS.readFile("/" + nome);
+  const specie = [], zone = {};
+  const b = cercaBytes(rom, [...codificaGen3("BULBASAUR"), 0xFF]);
+  if (b > 0) for (let i = 0; i < 440; i++) specie[i] = testoGen3(rom, b - 11 + i * 11, 11);
+  const a = cercaBytes(rom, [...codificaGen3("ALBANOVA"), 0xFF]);
+  if (a > 0) {
+    const ptr = 0x08000000 + a, pb = [ptr & 255, (ptr >> 8) & 255, (ptr >> 16) & 255, ptr >>> 24];
+    let pp = -1;
+    for (let i = 0; i < rom.length - 4; i += 4) if (rom[i] === pb[0] && rom[i+1] === pb[1] && rom[i+2] === pb[2] && rom[i+3] === pb[3]) { pp = i; break; }
+    if (pp > 0) {
+      const tb = pp - 4;
+      for (let k = 0; k < 0xD5; k++) {
+        const q = rom[tb + k*8 + 4] | (rom[tb + k*8 + 5] << 8) | (rom[tb + k*8 + 6] << 16) | (rom[tb + k*8 + 7] << 24);
+        const o = (q >>> 0) - 0x08000000;
+        if (o < 0 || o >= rom.length) break;
+        zone[k] = testoGen3(rom, o, 30).replace(/\s+/g, " ").trim();
+      }
+    }
+  }
+  TAB = { specie, zone };
+  return TAB;
+}
+const nomeSpecie = (id) => { const n = TAB && TAB.specie[id]; return n ? n.charAt(0) + n.slice(1).toLowerCase() : "#" + id; };
+const nomeZona = (id) => {
+  const n = TAB && TAB.zone[id];
+  if (!n) return "Zona " + id;
+  return n.toLowerCase().replace(/(^|\s|')(\S)/g, (m, p, c) => p + c.toUpperCase()).replace(/ Dei /g, " dei ").replace(/ Del /g, " del ");
+};
+// Ordine delle zone di cattura, seguendo l'avventura
+const ZONE_ORDINE = [0x10,0x12,0x11,0x07,0x13,0x3B,0x1F,0x3C,0x14,0x15,0x02,0x37,0x16,0x17,0x18,0x08,0x19,0x20,0x1A,0x1B,0x4A,0x1C,0x1D,0x3F,0x1E,
+  0x4C,0x21,0x22,0x23,0x24,0x39,0x25,0x41,0x26,0x0C,0x27,0x0D,0x28,0x43,0x29,0x2A,0x2B,0x44,0x0E,0x48,0x2C,0x2D,0x2E,0x2F,0x30,0x31,0x06,0x0F,
+  0x46,0x55,0x3D,0x3E,0x32,0x52,0x51,0x53,0xC7,0x47,0xCA,0xD2,0xD1];
+const ZONE_SOTT_ACQUA = [0x32,0x33,0x34,0x35,0x36,0x45,0x4F,0xCC,0xCE,0xCF,0xD0];
+const zonaChiave = (id) => ZONE_SOTT_ACQUA.includes(id) ? 0x32 : id;
+// Level cap di Smeraldo: livello del Pokémon più forte di ogni Capopalestra
+const CAPS = [
+  { lv: 15, chi: "Petra (Ferrugipoli)" }, { lv: 19, chi: "Rudi (Bluruvia)" }, { lv: 24, chi: "Walter (Ciclamipoli)" },
+  { lv: 29, chi: "Fiammetta (Cuordilava)" }, { lv: 31, chi: "Norman (Petalipoli)" }, { lv: 33, chi: "Alice (Forestopoli)" },
+  { lv: 42, chi: "Tell e Pat (Verdeazzupoli)" }, { lv: 46, chi: "Rodolfo (Ceneride)" }, { lv: 58, chi: "Lega Pokémon (Adriano)" }
+];
+// Struttura Pokémon Gen 3
+const ORDINI = ["GAEM","GAME","GEAM","GEMA","GMAE","GMEA","AGEM","AGME","AEGM","AEMG","AMGE","AMEG","EGAM","EGMA","EAGM","EAMG","EMGA","EMAG","MGAE","MGEA","MAGE","MAEG","MEGA","MEAG"];
+function leggiPokemon(dv, u8, off, party) {
+  const pid = dv.getUint32(off, true), ot = dv.getUint32(off + 4, true);
+  if (pid === 0 && ot === 0) return null;
+  const chiave = (pid ^ ot) >>> 0, dati = new DataView(new ArrayBuffer(48));
+  let somma = 0;
+  for (let i = 0; i < 48; i += 4) dati.setUint32(i, (dv.getUint32(off + 32 + i, true) ^ chiave) >>> 0, true);
+  for (let i = 0; i < 48; i += 2) somma = (somma + dati.getUint16(i, true)) & 0xFFFF;
+  if (somma !== dv.getUint16(off + 28, true)) return null;
+  const ord = ORDINI[pid % 24], pos = (c) => ord.indexOf(c) * 12;
+  const specie = dati.getUint16(pos("G"), true);
+  if (!specie || specie > 439) return null;
+  const orig = dati.getUint16(pos("M") + 2, true);
+  const p = { pid, ot, specie, exp: dati.getUint32(pos("G") + 4, true), luogo: dati.getUint8(pos("M") + 1), livCattura: orig & 0x7F,
+    uovo: !!(dati.getUint32(pos("M") + 4, true) & 0x40000000), nome: testoGen3(u8, off + 8, 10) };
+  if (party) { p.livello = u8[off + 0x54]; p.ps = dv.getUint16(off + 0x56, true); p.psMax = dv.getUint16(off + 0x58, true); }
+  return p;
+}
+function leggiPartita(stato) {
+  const m = apriMemoria(stato), dv = m.dv, u8 = m.st;
+  const tid = dv.getUint32(m.sb2 + 0x0A, true);
+  const flag = (n) => (u8[m.sb1 + 0x1270 + (n >> 3)] >> (n & 7)) & 1;
+  let medaglie = 0; for (let i = 0; i < 8; i++) medaglie += flag(0x867 + i);
+  // squadra: 6 strutture da 100 byte con l'ID allenatore del giocatore, fuori dalla copia nel salvataggio
+  let squadra = [];
+  const salvCopia = [m.sb1 + 0x238, m.sb1 + 0x238 + 600];
+  for (let o = m.EW; o < m.EW + m.EWSZ - 100; o += 4) {
+    if (o >= salvCopia[0] && o < salvCopia[1]) continue;
+    if (dv.getUint32(o + 4, true) !== tid) continue;
+    const p = leggiPokemon(dv, u8, o, true);
+    if (!p || p.livello < 1 || p.livello > 100 || p.psMax === 0) continue;
+    // risali all'inizio della squadra
+    let inizio = o;
+    while (inizio - 100 >= m.EW) { const q = leggiPokemon(dv, u8, inizio - 100, true); if (q && q.ot === tid && q.livello >= 1 && q.livello <= 100) inizio -= 100; else break; }
+    for (let i = 0; i < 6; i++) { const q = leggiPokemon(dv, u8, inizio + i * 100, true); if (!q || q.livello < 1 || q.livello > 100) break; squadra.push(q); }
+    break;
+  }
+  const box = [];
+  if (m.box > 0) for (let i = 0; i < 14 * 30; i++) { const q = leggiPokemon(dv, u8, m.box + 4 + i * 80, false); if (q) box.push(q); }
+  return { tid, medaglie, squadra, box };
+}
+// Dati Nuzlocke salvati nel browser
+const NUZ_KEY = () => "nuzlocke#" + (window.EJS_gameName || "gioco");
+let NUZ = { attivo: false, manuale: {}, morti: {}, avvisi: {} };
+async function caricaNuz() {
+  try { const v = await idbStati("readonly", o => o.get(NUZ_KEY())); if (v) NUZ = Object.assign({ attivo:false, manuale:{}, morti:{}, avvisi:{} }, v); } catch (e) {}
+}
+function salvaNuz() { idbStati("readwrite", o => o.put(NUZ, NUZ_KEY())).catch(() => {}); }
+let ultimaLettura = null;
+function controllaNuz(mostra) {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started) return;
+  let info;
+  try { caricaTabelle(); info = leggiPartita(emu.gameManager.getState()); } catch (e) { return; }
+  ultimaLettura = info;
+  if (!NUZ.attivo) return;
+  const cap = CAPS[Math.min(info.medaglie, CAPS.length - 1)].lv;
+  let cambiato = false;
+  for (const p of info.squadra) {
+    const nome = p.nome || nomeSpecie(p.specie);
+    if (p.ps === 0 && !NUZ.morti[p.pid]) { NUZ.morti[p.pid] = Date.now(); cambiato = true; emu.displayMessage("💀 " + nome + " è esausto: per la Nuzlocke è morto"); }
+    const k = p.pid + ":" + p.livello;
+    if (p.livello > cap && !NUZ.avvisi[k]) { NUZ.avvisi[k] = 1; cambiato = true; emu.displayMessage("⚠️ " + nome + " Lv." + p.livello + " supera il cap (" + cap + ")"); }
+  }
+  if (cambiato) salvaNuz();
+}
+setInterval(() => {
+  const emu = window.EJS_emulator;
+  if (NUZ.attivo && emu && emu.started && !emu.paused && document.getElementById("nuzPannello").classList.contains("hidden")) controllaNuz();
+}, 4000);
+const STATI_MAN = ["", "catturato", "fuggito", "morto"];
+const ETICHETTA = { "": "—", catturato: "Catturato", fuggito: "Fuggito", morto: "Morto" };
+function disegnaNuz() {
+  const info = ultimaLettura;
+  document.getElementById("nuzOn").checked = !!NUZ.attivo;
+  const capBox = document.getElementById("nuzCap"), sq = document.getElementById("nuzSquadra"), zz = document.getElementById("nuzZone");
+  capBox.textContent = ""; sq.textContent = ""; zz.textContent = "";
+  if (!info) { capBox.textContent = "Entra nella partita per vedere squadra e registro."; return; }
+  const c = CAPS[Math.min(info.medaglie, CAPS.length - 1)];
+  const big = document.createElement("b"); big.textContent = "Cap Lv. " + c.lv;
+  const sub = document.createElement("span"); sub.textContent = "Medaglie " + info.medaglie + "/8 · prossimo: " + c.chi;
+  capBox.append(big, sub);
+  for (const p of info.squadra) {
+    const r = document.createElement("div"), morto = !!NUZ.morti[p.pid];
+    r.className = "mon" + (p.livello > c.lv ? " over" : "") + (morto ? " morto" : "");
+    const n = document.createElement("span"); n.textContent = (morto ? "💀 " : "") + (p.nome || nomeSpecie(p.specie)) + (p.nome && p.nome.toUpperCase() !== nomeSpecie(p.specie).toUpperCase() ? " (" + nomeSpecie(p.specie) + ")" : "");
+    const l = document.createElement("span"); l.className = "lv"; l.textContent = "Lv. " + p.livello + (p.livello > c.lv ? " ⚠️" : "");
+    r.append(n, l); sq.appendChild(r);
+  }
+  // registro: catture del giocatore per zona (squadra + box)
+  const perZona = {};
+  const tutti = info.squadra.concat(info.box).filter(p => p.ot === info.tid && !p.uovo);
+  let starterVisto = false;
+  for (const p of tutti) {
+    if (!starterVisto && [277, 280, 283].includes(p.specie) && p.luogo === 0x10 && p.livCattura === 5) { starterVisto = true; continue; }
+    const z = zonaChiave(p.luogo);
+    (perZona[z] = perZona[z] || []).push(p);
+  }
+  const elenco = ZONE_ORDINE.filter(z => !ZONE_SOTT_ACQUA.includes(z) || z === 0x32);
+  for (const z of Object.keys(perZona).map(Number)) if (!elenco.includes(z)) elenco.push(z);
+  for (const z of elenco) {
+    const catture = perZona[z] || [];
+    const man = NUZ.manuale[z] || "";
+    let stato = man;
+    if (!stato && catture.length) stato = catture.some(p => !NUZ.morti[p.pid]) ? "catturato" : "morto";
+    const r = document.createElement("div"); r.className = "zona" + (catture.length || man ? "" : " vuota");
+    const n = document.createElement("div"); n.className = "nome"; n.textContent = nomeZona(z);
+    const chip = document.createElement("button"); chip.className = "chip " + stato + (catture.length > 1 ? " doppio" : ""); chip.textContent = ETICHETTA[stato] + (catture.length > 1 ? " ⚠️" : "");
+    chip.onclick = () => { const i = STATI_MAN.indexOf(NUZ.manuale[z] || ""); NUZ.manuale[z] = STATI_MAN[(i + 1) % STATI_MAN.length]; if (!NUZ.manuale[z]) delete NUZ.manuale[z]; salvaNuz(); disegnaNuz(); };
+    r.append(n, chip);
+    if (catture.length) {
+      const chi = document.createElement("div"); chi.className = "chi";
+      chi.textContent = catture.map(p => (NUZ.morti[p.pid] ? "💀 " : "") + (p.nome && p.nome.toUpperCase() !== nomeSpecie(p.specie).toUpperCase() ? p.nome + " (" + nomeSpecie(p.specie) + ")" : nomeSpecie(p.specie))).join(", ") + (catture.length > 1 ? " — più di una cattura in questa zona" : "");
+      r.appendChild(chi);
+    }
+    zz.appendChild(r);
+  }
+}
+let nuzEraInPausa = false;
+async function apriNuz() {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started) return;
+  nuzEraInPausa = !!emu.paused;
+  controllaNuz();
+  if (!nuzEraInPausa) emu.pause();
+  document.getElementById("nuzPannello").classList.remove("hidden");
+  disegnaNuz();
+}
+function chiudiNuz() {
+  document.getElementById("nuzPannello").classList.add("hidden");
+  const emu = window.EJS_emulator;
+  if (emu && emu.paused && !nuzEraInPausa) emu.play();
+}
+document.getElementById("nuzBtn").onclick = apriNuz;
+document.getElementById("nuzChiudi").onclick = chiudiNuz;
+document.getElementById("nuzPannello").addEventListener("click", (e) => { if (e.target.id === "nuzPannello") chiudiNuz(); });
+document.getElementById("nuzOn").onchange = (e) => { NUZ.attivo = e.target.checked; salvaNuz(); controllaNuz(); disegnaNuz(); };
+
 // Recupera lo stato salvato col vecchio pulsante "Salva Stato" del menu e lo mette nel primo slot libero
 async function recuperaVecchioStato() {
   const emu = window.EJS_emulator;
@@ -377,7 +637,7 @@ async function recuperaVecchioStato() {
   } catch (e) { console.warn("recupero stato", e); }
 }
 (function attendiAvvio() {
-  if (window.EJS_emulator && window.EJS_emulator.started) { recuperaVecchioStato(); return; }
+  if (window.EJS_emulator && window.EJS_emulator.started) { recuperaVecchioStato(); caricaNuz(); return; }
   setTimeout(attendiAvvio, 1000);
 })();
 
@@ -402,7 +662,7 @@ fsBtn.onclick = async () => {
   } catch (e) { fsBtn.classList.add("hidden"); }
 };
 document.addEventListener("fullscreenchange", () => {
-  fsBtn.textContent = document.fullscreenElement ? "⤡ Esci da schermo intero" : "⤢ Schermo intero";
+  fsBtn.textContent = document.fullscreenElement ? "⤡" : "⤢";
 });
 
 (async () => {
