@@ -120,7 +120,7 @@
   <div class="sheet">
     <div class="sheetHead"><b>Nuzlocke</b><button id="nuzChiudi" aria-label="Chiudi">✕</button></div>
     <label class="switch"><input type="checkbox" id="nuzOn"> <span>Modalità Nuzlocke attiva</span></label>
-    <small class="regole">Regole: una sola cattura per zona (il primo incontro), un Pokémon esausto è morto, soprannome a tutti, niente livelli oltre il cap del prossimo Capopalestra. L'emulatore controlla la squadra ogni pochi secondi e ti avvisa.</small>
+    <small class="regole">Regole: una sola cattura per zona (il primo incontro), un Pokémon esausto è morto, soprannome a tutti, niente livelli oltre il cap del prossimo Capopalestra. L'emulatore controlla la squadra ogni pochi secondi: se una regola è violata compare ⚠️ sul pulsante 📋.</small>
     <div id="nuzCap" class="capbox"></div>
     <div id="nuzSquadra"></div>
     <div class="regHead"><b>Registro zone</b><small>Tocca lo stato per cambiarlo a mano</small></div>
@@ -352,9 +352,16 @@ function apriMemoria(stato) {
   const IW = base + 0x19000, EW = base + 0x21000, EWSZ = 0x40000;
   const r32 = (o) => dv.getUint32(o, true);
   const inEw = (p, extra) => p >= 0x02000000 && p + extra < 0x02000000 + EWSZ;
-  for (let o = 0; o < 0x8000 - 8; o += 4) {
+  // prima l'indirizzo noto di Smeraldo (0x03005D8C), poi una ricerca con controlli più severi
+  const posizioni = [0x5D8C];
+  for (let o = 0; o < 0x8000 - 12; o += 4) if (o !== 0x5D8C) posizioni.push(o);
+  for (const o of posizioni) {
     const p1 = r32(IW + o), p2 = r32(IW + o + 4);
-    if (!inEw(p1, 0x800) || !inEw(p2, 0xB0)) continue;
+    if (!inEw(p1, 0x3D00) || !inEw(p2, 0xF00) || p1 === p2 || Math.abs(p1 - p2) < 0xF00) continue;
+    const sb2t = EW + (p2 - 0x02000000);
+    // nome del giocatore valido e ID allenatore diverso da zero
+    const n0 = st[sb2t];
+    if (n0 === 0x00 || n0 === 0xFF || dv.getUint32(sb2t + 0x0A, true) === 0) continue;
     const k = r32(EW + (p2 - 0x02000000) + 0xAC);
     const sb1 = EW + (p1 - 0x02000000);
     const soldi = (r32(sb1 + 0x490) ^ k) >>> 0;
