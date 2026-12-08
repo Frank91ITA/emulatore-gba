@@ -1,5 +1,5 @@
 // Service worker: mette in cache tutta l'app per giocare senza internet
-const CACHE = "gba-bd658c17f0";
+const CACHE = "gba-831b44a035";
 const FILES = [
  "./",
  "data/compression/extract7z.js",

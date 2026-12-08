@@ -88,6 +88,8 @@
   .chip.fuggito { background:#8a6d1f; color:#fff; }
   .chip.morto { background:#7a2b2b; color:#fff; }
   .chip.doppio { outline:2px solid #ffb4a8; }
+  #nuzBtn { position:relative; }
+  #nuzBtn.viol::after { content:"⚠️"; position:absolute; top:-8px; right:-6px; font-size:.85rem; }
   #nuzMsg { min-height:1em; font-size:.85rem; color:#9ff0c6; margin-top:8px; }
   #msg { min-height:1.2em; margin-top:8px; font-size:.88rem; color:#9ff0c6; }
 </style>
@@ -531,6 +533,17 @@ async function caricaNuz() {
 }
 function salvaNuz() { idbStati("readwrite", o => o.put(NUZ, NUZ_KEY())).catch(() => {}); }
 let ultimaLettura = null;
+function cattureZona(info) {
+  const perZona = {};
+  const tutti = info.squadra.concat(info.box).filter(p => p.ot === info.tid && !p.uovo);
+  let starterVisto = false;
+  for (const p of tutti) {
+    if (!starterVisto && [277, 280, 283].includes(p.specie) && p.luogo === 0x10 && p.livCattura === 5) { starterVisto = true; continue; }
+    const z = zonaChiave(p.luogo);
+    (perZona[z] = perZona[z] || []).push(p);
+  }
+  return perZona;
+}
 function controllaNuz(mostra) {
   const emu = window.EJS_emulator;
   if (!emu || !emu.started) return;
@@ -541,12 +554,13 @@ function controllaNuz(mostra) {
   const cap = CAPS[Math.min(info.medaglie, CAPS.length - 1)].lv;
   let cambiato = false;
   for (const p of info.squadra) {
-    const nome = p.nome || nomeSpecie(p.specie);
-    if (p.ps === 0 && !NUZ.morti[p.pid]) { NUZ.morti[p.pid] = Date.now(); cambiato = true; emu.displayMessage("💀 " + nome + " è esausto: per la Nuzlocke è morto"); }
-    const k = p.pid + ":" + p.livello;
-    if (p.livello > cap && !NUZ.avvisi[k]) { NUZ.avvisi[k] = 1; cambiato = true; emu.displayMessage("⚠️ " + nome + " Lv." + p.livello + " supera il cap (" + cap + ")"); }
+      if (p.ps === 0 && !NUZ.morti[p.pid]) { NUZ.morti[p.pid] = Date.now(); cambiato = true; }
   }
   if (cambiato) salvaNuz();
+  // nessuna notifica durante il gioco: solo il triangolo giallo sul pulsante se una regola è violata
+  const oltreCap = info.squadra.some(p => p.livello > cap);
+  const doppie = Object.values(cattureZona(info)).some(l => l.length > 1);
+  document.getElementById("nuzBtn").classList.toggle("viol", oltreCap || doppie);
 }
 setInterval(() => {
   const emu = window.EJS_emulator;
@@ -572,14 +586,7 @@ function disegnaNuz() {
     r.append(n, l); sq.appendChild(r);
   }
   // registro: catture del giocatore per zona (squadra + box)
-  const perZona = {};
-  const tutti = info.squadra.concat(info.box).filter(p => p.ot === info.tid && !p.uovo);
-  let starterVisto = false;
-  for (const p of tutti) {
-    if (!starterVisto && [277, 280, 283].includes(p.specie) && p.luogo === 0x10 && p.livCattura === 5) { starterVisto = true; continue; }
-    const z = zonaChiave(p.luogo);
-    (perZona[z] = perZona[z] || []).push(p);
-  }
+  const perZona = cattureZona(info);
   const elenco = ZONE_ORDINE.filter(z => !ZONE_SOTT_ACQUA.includes(z) || z === 0x32);
   for (const z of Object.keys(perZona).map(Number)) if (!elenco.includes(z)) elenco.push(z);
   for (const z of elenco) {
@@ -618,7 +625,7 @@ function chiudiNuz() {
 document.getElementById("nuzBtn").onclick = apriNuz;
 document.getElementById("nuzChiudi").onclick = chiudiNuz;
 document.getElementById("nuzPannello").addEventListener("click", (e) => { if (e.target.id === "nuzPannello") chiudiNuz(); });
-document.getElementById("nuzOn").onchange = (e) => { NUZ.attivo = e.target.checked; salvaNuz(); controllaNuz(); disegnaNuz(); };
+document.getElementById("nuzOn").onchange = (e) => { NUZ.attivo = e.target.checked; salvaNuz(); if (!NUZ.attivo) document.getElementById("nuzBtn").classList.remove("viol"); controllaNuz(); disegnaNuz(); };
 
 // Recupera lo stato salvato col vecchio pulsante "Salva Stato" del menu e lo mette nel primo slot libero
 async function recuperaVecchioStato() {
