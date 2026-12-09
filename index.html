@@ -44,7 +44,7 @@
   }
   #bar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:9999; display:flex; gap:6px; width:max-content; }
   @media (orientation: landscape) and (max-height: 520px) {
-    #bar { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(2, 44px); gap:6px; }
+    #bar { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(3, 42px); gap:6px; }
     #bar .t { display:none; }
     #bar button { min-height:40px; font-size:1rem; padding:4px; }
   }
@@ -88,6 +88,19 @@
   .chip.fuggito { background:#8a6d1f; color:#fff; }
   .chip.morto { background:#7a2b2b; color:#fff; }
   .chip.doppio { outline:2px solid #ffb4a8; }
+  #ivPannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
+  .ivCard { border-top:1px solid #23402f; padding:10px 0; }
+  .ivCard h3 { margin:0; font-size:1rem; display:flex; justify-content:space-between; gap:8px; }
+  .ivCard h3 span { font-weight:500; opacity:.75; font-size:.85rem; white-space:nowrap; }
+  .ivNat { font-size:.85rem; margin:3px 0 6px; }
+  .ivNat .su { color:#7ee2b0; } .ivNat .giu { color:#ffb4a8; }
+  .ivRow { display:grid; grid-template-columns:4.6em minmax(0,1fr) 2em; gap:8px; align-items:center; font-size:.8rem; padding:2px 0; }
+  .ivRow .bar { height:8px; border-radius:4px; background:#0a1611; overflow:hidden; }
+  .ivRow .bar i { display:block; height:100%; background:#4c7d67; border-radius:4px; }
+  .ivRow.max .bar i { background:#2fbf7f; }
+  .ivRow .v { text-align:right; font-variant-numeric:tabular-nums; }
+  .ivRow .k.su { color:#7ee2b0; } .ivRow .k.giu { color:#ffb4a8; }
+  .ivTot { font-size:.8rem; opacity:.8; margin-top:4px; }
   #nuzBtn { position:relative; }
   #nuzBtn.viol::after { content:"⚠️"; position:absolute; top:-8px; right:-6px; font-size:.85rem; }
   #nuzMsg { min-height:1em; font-size:.85rem; color:#9ff0c6; margin-top:8px; }
@@ -112,7 +125,7 @@
 </div>
 
 <div id="gameWrap" class="hidden">
-  <div id="bar"><button id="esci" aria-label="Esci">✕</button><button id="statiBtn" aria-label="Stati">💾<span class="t"> Stati</span></button><button id="nuzBtn" aria-label="Nuzlocke">📋<span class="t"> Nuzlocke</span></button><button id="fs" aria-label="Schermo intero">⤢</button></div>
+  <div id="bar"><button id="esci" aria-label="Esci">✕</button><button id="statiBtn" aria-label="Stati">💾<span class="t"> Stati</span></button><button id="nuzBtn" aria-label="Nuzlocke">📋<span class="t"> Nuzlocke</span></button><button id="ivBtn" aria-label="IV e natura">🔍<span class="t"> IV</span></button><button id="fs" aria-label="Schermo intero">⤢</button></div>
   <div id="game"></div>
 </div>
 
@@ -126,6 +139,14 @@
     <div class="regHead"><b>Registro zone</b><small>Tocca lo stato per cambiarlo a mano</small></div>
     <div id="nuzZone"></div>
     <div id="nuzMsg"></div>
+  </div>
+</div>
+
+<div id="ivPannello" class="hidden" role="dialog" aria-label="IV e natura">
+  <div class="sheet">
+    <div class="sheetHead"><b>IV e natura</b><button id="ivChiudi" aria-label="Chiudi">✕</button></div>
+    <small class="regole">IV da 0 a 31 (31 è il massimo). La natura alza del 10% la statistica in verde e abbassa quella in rosso.</small>
+    <div id="ivLista"></div>
   </div>
 </div>
 
@@ -506,6 +527,8 @@ function leggiPokemon(dv, u8, off, party) {
   const orig = dati.getUint16(pos("M") + 2, true);
   const p = { pid, ot, specie, exp: dati.getUint32(pos("G") + 4, true), luogo: dati.getUint8(pos("M") + 1), livCattura: orig & 0x7F,
     uovo: !!(dati.getUint32(pos("M") + 4, true) & 0x40000000), nome: testoGen3(u8, off + 8, 10) };
+  const ivw = dati.getUint32(pos("M") + 4, true);
+  p.iv = [0, 5, 10, 15, 20, 25].map(sh => (ivw >>> sh) & 31); // PS, Att, Dif, Vel, AttSp, DifSp
   if (party) { p.livello = u8[off + 0x54]; p.ps = dv.getUint16(off + 0x56, true); p.psMax = dv.getUint16(off + 0x58, true); }
   return p;
 }
@@ -633,6 +656,81 @@ document.getElementById("nuzBtn").onclick = apriNuz;
 document.getElementById("nuzChiudi").onclick = chiudiNuz;
 document.getElementById("nuzPannello").addEventListener("click", (e) => { if (e.target.id === "nuzPannello") chiudiNuz(); });
 document.getElementById("nuzOn").onchange = (e) => { NUZ.attivo = e.target.checked; salvaNuz(); if (!NUZ.attivo) document.getElementById("nuzBtn").classList.remove("viol"); controllaNuz(); disegnaNuz(); };
+
+// ================= IV E NATURA =================
+const NATURE = ["Ardita","Schiva","Audace","Decisa","Birbona","Sicura","Docile","Placida","Scaltra","Fiacca","Timida","Lesta","Seria","Allegra","Ingenua",
+  "Modesta","Mite","Quieta","Ritrosa","Ardente","Calma","Gentile","Vivace","Cauta","Furba"];
+const STAT_NAT = ["Attacco","Difesa","Velocità","Att. Sp.","Dif. Sp."];       // ordine usato dalle nature
+const STAT_IV = ["PS","Attacco","Difesa","Velocità","Att. Sp.","Dif. Sp."];   // ordine delle IV nei dati
+const IV_A_NAT = [-1, 0, 1, 2, 3, 4];                                       // IV → indice statistica natura
+const TIPI_INTRO = ["Lotta","Volante","Veleno","Terra","Roccia","Coleottero","Spettro","Acciaio","Fuoco","Acqua","Erba","Elettro","Psico","Ghiaccio","Drago","Buio"];
+function natura(pid) {
+  const n = pid % 25, su = Math.floor(n / 5), giu = n % 5;
+  return { nome: NATURE[n], su: su === giu ? -1 : su, giu: su === giu ? -1 : giu };
+}
+function introforza(iv) {
+  // ordine dei bit: PS, Att, Dif, Vel, AttSp, DifSp
+  const [h, a, d, v, sa, sd] = iv;
+  const t = (h & 1) + 2 * (a & 1) + 4 * (d & 1) + 8 * (v & 1) + 16 * (sa & 1) + 32 * (sd & 1);
+  const pw = ((h >> 1) & 1) + 2 * ((a >> 1) & 1) + 4 * ((d >> 1) & 1) + 8 * ((v >> 1) & 1) + 16 * ((sa >> 1) & 1) + 32 * ((sd >> 1) & 1);
+  return { tipo: TIPI_INTRO[Math.floor(t * 15 / 63)], potenza: Math.floor(pw * 40 / 63) + 30 };
+}
+function disegnaIv() {
+  const box = document.getElementById("ivLista");
+  box.textContent = "";
+  const info = ultimaLettura;
+  if (!info || !info.squadra.length) { box.textContent = "Entra nella partita, con almeno un Pokémon in squadra, e riapri."; return; }
+  for (const p of info.squadra) {
+    const c = document.createElement("div"); c.className = "ivCard";
+    const h = document.createElement("h3");
+    const nome = p.nome && p.nome.toUpperCase() !== nomeSpecie(p.specie).toUpperCase() ? p.nome + " (" + nomeSpecie(p.specie) + ")" : nomeSpecie(p.specie);
+    h.textContent = nome;
+    const lv = document.createElement("span"); lv.textContent = "Lv. " + p.livello; h.appendChild(lv);
+    const nat = natura(p.pid);
+    const nd = document.createElement("div"); nd.className = "ivNat";
+    const b = document.createElement("b"); b.textContent = nat.nome; nd.appendChild(b);
+    if (nat.su < 0) nd.appendChild(document.createTextNode(" · neutra"));
+    else {
+      nd.appendChild(document.createTextNode(" · "));
+      const su = document.createElement("span"); su.className = "su"; su.textContent = "+" + STAT_NAT[nat.su];
+      const giu = document.createElement("span"); giu.className = "giu"; giu.textContent = "−" + STAT_NAT[nat.giu];
+      nd.append(su, document.createTextNode(" "), giu);
+    }
+    c.append(h, nd);
+    p.iv.forEach((v, i) => {
+      const r = document.createElement("div"); r.className = "ivRow" + (v === 31 ? " max" : "");
+      const k = document.createElement("span"); k.className = "k" + (IV_A_NAT[i] >= 0 && IV_A_NAT[i] === nat.su ? " su" : IV_A_NAT[i] >= 0 && IV_A_NAT[i] === nat.giu ? " giu" : "");
+      k.textContent = STAT_IV[i];
+      const bar = document.createElement("span"); bar.className = "bar";
+      const fill = document.createElement("i"); fill.style.width = (v / 31 * 100).toFixed(1) + "%"; bar.appendChild(fill);
+      const val = document.createElement("span"); val.className = "v"; val.textContent = v;
+      r.append(k, bar, val); c.appendChild(r);
+    });
+    const tot = p.iv.reduce((x, y) => x + y, 0), hp = introforza(p.iv);
+    const t = document.createElement("div"); t.className = "ivTot";
+    t.textContent = "Totale " + tot + "/186 · Introforza: " + hp.tipo + " " + hp.potenza;
+    c.appendChild(t);
+    box.appendChild(c);
+  }
+}
+let ivEraInPausa = false;
+function apriIv() {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started) return;
+  ivEraInPausa = !!emu.paused;
+  controllaNuz();
+  if (!ivEraInPausa) emu.pause();
+  document.getElementById("ivPannello").classList.remove("hidden");
+  disegnaIv();
+}
+function chiudiIv() {
+  document.getElementById("ivPannello").classList.add("hidden");
+  const emu = window.EJS_emulator;
+  if (emu && emu.paused && !ivEraInPausa) emu.play();
+}
+document.getElementById("ivBtn").onclick = apriIv;
+document.getElementById("ivChiudi").onclick = chiudiIv;
+document.getElementById("ivPannello").addEventListener("click", (e) => { if (e.target.id === "ivPannello") chiudiIv(); });
 
 // Recupera lo stato salvato col vecchio pulsante "Salva Stato" del menu e lo mette nel primo slot libero
 async function recuperaVecchioStato() {
