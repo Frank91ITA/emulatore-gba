@@ -43,12 +43,21 @@
     .ejs_virtualGamepad_button.b_select, .ejs_virtualGamepad_button.b_start, .ejs_virtualGamepad_button.b_veloce { top:132px !important; }
   }
   #bar { position:fixed; top:calc(8px + env(safe-area-inset-top)); left:8px; z-index:9999; display:flex; gap:6px; width:max-content; }
+  #bar2 { position:fixed; z-index:9999; display:flex; gap:6px; top:calc(8px + env(safe-area-inset-top)); right:52px; }
+  #bar2 button { border:0; color:#fff; border-radius:10px; font-size:.85rem; min-height:32px; min-width:36px; background:rgba(40,60,50,.75); }
   @media (orientation: landscape) and (max-height: 520px) {
-    #bar { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(3, 42px); gap:6px; }
+    #bar { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(2, 44px); gap:6px; }
     #bar .t { display:none; }
     #bar button { min-height:40px; font-size:1rem; padding:4px; }
+    #bar2 { top:auto; right:calc(8px + env(safe-area-inset-right)); bottom:calc(10px + env(safe-area-inset-bottom)); }
+    #bar2 button { min-height:40px; min-width:44px; font-size:1rem; }
   }
-  @media (orientation: portrait) { #bar { top:calc(100vw * 2 / 3 + 14px); left:50%; transform:translateX(-50%); } }
+  @media (orientation: portrait) {
+    #bar { top:calc(100vw * 2 / 3 + 14px); left:50%; transform:translateX(-50%); }
+    #bar2 { top:calc(100vw * 2 / 3 + 58px); right:auto; left:50%; transform:translateX(-50%); }
+  }
+  #lente { position:fixed; z-index:9998; border:0; border-radius:50%; width:34px; height:34px; padding:0; font-size:1rem;
+    background:rgba(255,255,255,.9); box-shadow:0 2px 8px rgba(0,0,0,.4); }
   #bar button { border:0; background:rgba(0,0,0,.45); color:#fff; padding:6px 10px; border-radius:10px; font-size:.8rem; min-height:32px; white-space:nowrap; background:rgba(40,60,50,.75); }
   #pannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
   .sheet { background:#10231b; color:var(--testo); width:100%; max-width:560px; max-height:100%; overflow:auto; border-radius:16px; padding:14px; border:1px solid #2a4b3d; }
@@ -101,6 +110,16 @@
   .ivRow .v { text-align:right; font-variant-numeric:tabular-nums; }
   .ivRow .k.su { color:#7ee2b0; } .ivRow .k.giu { color:#ffb4a8; }
   .ivTot { font-size:.8rem; opacity:.8; margin-top:4px; }
+  #zonaPannello { position:fixed; inset:0; z-index:10000; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:12px; }
+  .zNuz { font-size:.85rem; color:#9ff0c6; margin:2px 0 6px; }
+  .zNuz:empty { display:none; }
+  .zSez { font-weight:700; font-size:.85rem; margin:12px 0 4px; opacity:.85; }
+  .zRow { display:grid; grid-template-columns:minmax(0,1fr) auto 5.2em 3em; gap:8px; align-items:center; padding:6px 0; border-top:1px solid #1c3528; font-size:.88rem; }
+  .zNome { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .zTag { font-size:.72rem; padding:2px 8px; border-radius:999px; background:#22392e; white-space:nowrap; }
+  .zTag.preso { background:#1f8a5b; color:#fff; }
+  .zTag.visto { background:#3b5a4c; }
+  .zLv, .zPc { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   #nuzBtn { position:relative; }
   #nuzBtn.viol::after { content:"⚠️"; position:absolute; top:-8px; right:-6px; font-size:.85rem; }
   #nuzMsg { min-height:1em; font-size:.85rem; color:#9ff0c6; margin-top:8px; }
@@ -125,7 +144,9 @@
 </div>
 
 <div id="gameWrap" class="hidden">
-  <div id="bar"><button id="esci" aria-label="Esci">✕</button><button id="statiBtn" aria-label="Stati">💾<span class="t"> Stati</span></button><button id="nuzBtn" aria-label="Nuzlocke">📋<span class="t"> Nuzlocke</span></button><button id="ivBtn" aria-label="IV e natura">🔍<span class="t"> IV</span></button><button id="fs" aria-label="Schermo intero">⤢</button></div>
+  <div id="bar"><button id="statiBtn" aria-label="Stati">💾<span class="t"> Stati</span></button><button id="nuzBtn" aria-label="Nuzlocke">📋<span class="t"> Nuzlocke</span></button><button id="ivBtn" aria-label="IV e natura">🔍<span class="t"> IV</span></button><button id="zonaBtn" aria-label="Pokémon della zona">🌿<span class="t"> Zona</span></button></div>
+  <div id="bar2"><button id="esci" aria-label="Esci">✕</button><button id="fs" aria-label="Schermo intero">⤢</button></div>
+  <button id="lente" class="hidden" aria-label="IV del Pokémon avversario">🔍</button>
   <div id="game"></div>
 </div>
 
@@ -147,6 +168,15 @@
     <div class="sheetHead"><b>IV e natura</b><button id="ivChiudi" aria-label="Chiudi">✕</button></div>
     <small class="regole">IV da 0 a 31 (31 è il massimo). La natura alza del 10% la statistica in verde e abbassa quella in rosso.</small>
     <div id="ivLista"></div>
+  </div>
+</div>
+
+<div id="zonaPannello" class="hidden" role="dialog" aria-label="Pokémon della zona">
+  <div class="sheet">
+    <div class="sheetHead"><b id="zonaTitolo">Zona</b><button id="zonaChiudi" aria-label="Chiudi">✕</button></div>
+    <small class="regole">Pokémon selvatici di questa zona con livello e probabilità. "✓ preso" = già catturato nel Pokédex.</small>
+    <div id="zonaNuz" class="zNuz"></div>
+    <div id="zonaLista"></div>
   </div>
 </div>
 
@@ -392,7 +422,7 @@ function apriMemoria(stato) {
       const id = dv.getUint16(sb1 + t.off + i * 4, true), q = dv.getUint16(sb1 + t.off + i * 4 + 2, true) ^ (k & 0xFFFF);
       if (id > 400 || (id !== 0 && q > 999)) ok = false;
     }
-    if (ok) return { st, dv, sb1, key: k >>> 0, sb2: EW + (p2 - 0x02000000), box: inEw(r32(IW + o + 8), 4 + 14 * 30 * 80) ? EW + (r32(IW + o + 8) - 0x02000000) : -1, EW, EWSZ };
+    if (ok) return { st, dv, sb1, key: k >>> 0, sb2: EW + (p2 - 0x02000000), box: inEw(r32(IW + o + 8), 4 + 14 * 30 * 80) ? EW + (r32(IW + o + 8) - 0x02000000) : -1, EW, EWSZ, IW };
   }
   throw new Error("borsa non trovata");
 }
@@ -490,7 +520,31 @@ function caricaTabelle() {
       }
     }
   }
-  TAB = { specie, zone };
+  // tabella specie → numero Pokédex nazionale (1..251 identici; Treecko 277 → 252)
+  let naz = null;
+  const seq = []; for (let i = 1; i <= 24; i++) seq.push(i & 255, i >> 8);
+  for (let from = 0; ; ) {
+    const t = cercaBytes(rom, seq, from);
+    if (t < 0) break;
+    if ((rom[t + 276 * 2] | (rom[t + 276 * 2 + 1] << 8)) === 252) { naz = t; break; }
+    from = t + 2;
+  }
+  // tabella dei Pokémon selvatici: voci da 20 byte (gruppo, mappa, 4 puntatori) chiuse da FF FF
+  const R = rom.length, r32 = (o) => (rom[o] | (rom[o+1] << 8) | (rom[o+2] << 16) | (rom[o+3] << 24)) >>> 0;
+  const isPtr = (q) => q === 0 || (q >= 0x08000000 && q < 0x08000000 + R);
+  let selv = -1;
+  for (let off = 0; off < R - 2000 && selv < 0; off += 4) {
+    let n = 0, o = off;
+    while (n <= 130) {
+      if (rom[o] === 0xFF && rom[o + 1] === 0xFF) break;
+      if (rom[o] > 40 || rom[o + 1] > 120) { n = -1; break; }
+      const a = r32(o + 4), b = r32(o + 8), c = r32(o + 12), d = r32(o + 16);
+      if (!isPtr(a) || !isPtr(b) || !isPtr(c) || !isPtr(d) || !(a || b || c || d)) { n = -1; break; }
+      n++; o += 20;
+    }
+    if (n >= 100) selv = off;
+  }
+  TAB = { specie, zone, rom, naz, selv, r32 };
   return TAB;
 }
 const nomeSpecie = (id) => { const n = TAB && TAB.specie[id]; return n ? n.charAt(0) + n.slice(1).toLowerCase() : "#" + id; };
@@ -553,7 +607,18 @@ function leggiPartita(stato) {
   }
   const box = [];
   if (m.box > 0) for (let i = 0; i < 14 * 30; i++) { const q = leggiPokemon(dv, u8, m.box + 4 + i * 80, false); if (q) box.push(q); }
-  return { tid, medaglie, squadra, box };
+  const IW = m.IW, EW = m.EW;
+  const inBattaglia = !!(u8[IW + 0x22C0 + 0x439] & 2);
+  let nemico = null;
+  if (inBattaglia) {
+    const q = leggiPokemon(dv, u8, EW + 0x24744, true);
+    if (q && q.livello >= 1 && q.livello <= 100) { q.selvatico = q.ot === tid; nemico = q; }
+  }
+  const gruppo = u8[m.sb1 + 4], mappa = u8[m.sb1 + 5];
+  let zona = u8[EW + 0x37318 + 0x14];
+  if (zona >= 0xD5) zona = -1;
+  const posseduti = u8.slice(m.sb2 + 0x28, m.sb2 + 0x28 + 52), visti = u8.slice(m.sb2 + 0x5C, m.sb2 + 0x5C + 52);
+  return { tid, medaglie, squadra, box, inBattaglia, nemico, gruppo, mappa, zona, posseduti, visti };
 }
 // Dati Nuzlocke salvati nel browser
 const NUZ_KEY = () => "nuzlocke#" + (window.EJS_gameName || "gioco");
@@ -574,11 +639,11 @@ function cattureZona(info) {
   }
   return perZona;
 }
-function controllaNuz(mostra) {
+function controllaNuz(mostra, letta) {
   const emu = window.EJS_emulator;
   if (!emu || !emu.started) return;
-  let info;
-  try { caricaTabelle(); info = leggiPartita(emu.gameManager.getState()); } catch (e) { return; }
+  let info = letta;
+  if (!info) { try { caricaTabelle(); info = leggiPartita(emu.gameManager.getState()); } catch (e) { return; } }
   ultimaLettura = info;
   if (!NUZ.attivo) return;
   const cap = CAPS[Math.min(info.medaglie, CAPS.length - 1)].lv;
@@ -592,10 +657,7 @@ function controllaNuz(mostra) {
   const doppie = Object.values(cattureZona(info)).some(l => l.length > 1);
   document.getElementById("nuzBtn").classList.toggle("viol", oltreCap || doppie);
 }
-setInterval(() => {
-  const emu = window.EJS_emulator;
-  if (NUZ.attivo && emu && emu.started && !emu.paused && document.getElementById("nuzPannello").classList.contains("hidden")) controllaNuz();
-}, 4000);
+let giriNuz = 0;
 const STATI_MAN = ["", "catturato", "fuggito", "morto"];
 const ETICHETTA = { "": "—", catturato: "Catturato", fuggito: "Fuggito", morto: "Morto" };
 function disegnaNuz() {
@@ -657,6 +719,120 @@ document.getElementById("nuzChiudi").onclick = chiudiNuz;
 document.getElementById("nuzPannello").addEventListener("click", (e) => { if (e.target.id === "nuzPannello") chiudiNuz(); });
 document.getElementById("nuzOn").onchange = (e) => { NUZ.attivo = e.target.checked; salvaNuz(); if (!NUZ.attivo) document.getElementById("nuzBtn").classList.remove("viol"); controllaNuz(); disegnaNuz(); };
 
+// ================= POKÉMON DELLA ZONA =================
+const PROB = { erba: [20,20,10,10,10,10,5,5,4,4,1,1], acqua: [60,30,5,4,1], roccia: [60,30,5,4,1], pesca: [70,30,60,20,20,40,40,15,4,1] };
+function incontriZona(g, n) {
+  const T = caricaTabelle(); if (T.selv < 0) return null;
+  const rom = T.rom, r32 = T.r32;
+  for (let o = T.selv; !(rom[o] === 0xFF && rom[o + 1] === 0xFF); o += 20) {
+    if (rom[o] !== g || rom[o + 1] !== n) continue;
+    const leggi = (ptr, quanti) => {
+      if (!ptr) return null;
+      const b = ptr - 0x08000000, mp = r32(b + 4) - 0x08000000, l = [];
+      for (let k = 0; k < quanti; k++) l.push({ min: rom[mp + k*4], max: rom[mp + k*4 + 1], sp: rom[mp + k*4 + 2] | (rom[mp + k*4 + 3] << 8) });
+      return l;
+    };
+    return { erba: leggi(r32(o + 4), 12), acqua: leggi(r32(o + 8), 5), roccia: leggi(r32(o + 12), 5), pesca: leggi(r32(o + 16), 10) };
+  }
+  return null;
+}
+function raggruppa(slot, prob, da, a) {
+  const m = new Map();
+  for (let k = da; k < a; k++) {
+    const x = slot[k], e = m.get(x.sp) || { sp: x.sp, p: 0, min: 99, max: 0 };
+    e.p += prob[k]; e.min = Math.min(e.min, x.min); e.max = Math.max(e.max, x.max); m.set(x.sp, e);
+  }
+  const tot = prob.slice(da, a).reduce((x, y) => x + y, 0);
+  return [...m.values()].map(e => (e.p = Math.round(e.p * 100 / tot), e)).sort((x, y) => y.p - x.p);
+}
+function statoDex(info, sp) {
+  const T = TAB; if (!T || T.naz === null) return "";
+  const nz = T.rom[T.naz + (sp - 1) * 2] | (T.rom[T.naz + (sp - 1) * 2 + 1] << 8);
+  if (!nz) return "";
+  const bit = (arr) => (arr[(nz - 1) >> 3] >> ((nz - 1) & 7)) & 1;
+  return bit(info.posseduti) ? "preso" : bit(info.visti) ? "visto" : "";
+}
+function disegnaZona() {
+  const box = document.getElementById("zonaLista"), titolo = document.getElementById("zonaTitolo"), nuz = document.getElementById("zonaNuz");
+  box.textContent = ""; nuz.textContent = "";
+  const info = ultimaLettura;
+  if (!info) { titolo.textContent = "Zona"; box.textContent = "Entra nella partita e riapri."; return; }
+  titolo.textContent = info.zona >= 0 ? nomeZona(info.zona) : "Zona attuale";
+  const inc = incontriZona(info.gruppo, info.mappa);
+  if (NUZ.attivo && info.zona >= 0) {
+    const cat = cattureZona(info)[zonaChiave(info.zona)] || [], man = NUZ.manuale[zonaChiave(info.zona)];
+    nuz.textContent = cat.length ? "Nuzlocke: cattura già fatta qui (" + cat.map(p => p.nome || nomeSpecie(p.specie)).join(", ") + ")"
+      : man ? "Nuzlocke: primo incontro già usato (" + ETICHETTA[man] + ")" : "Nuzlocke: primo incontro ancora libero";
+  }
+  if (!inc) { box.textContent = "Qui non ci sono Pokémon selvatici."; return; }
+  const sezioni = [];
+  if (inc.erba) sezioni.push(["Erba alta / grotta", raggruppa(inc.erba, PROB.erba, 0, 12)]);
+  if (inc.acqua) sezioni.push(["Surf", raggruppa(inc.acqua, PROB.acqua, 0, 5)]);
+  if (inc.roccia) sezioni.push(["Spaccaroccia", raggruppa(inc.roccia, PROB.roccia, 0, 5)]);
+  if (inc.pesca) {
+    sezioni.push(["Amo Vecchio", raggruppa(inc.pesca, PROB.pesca, 0, 2)]);
+    sezioni.push(["Amo Buono", raggruppa(inc.pesca, PROB.pesca, 2, 5)]);
+    sezioni.push(["Super Amo", raggruppa(inc.pesca, PROB.pesca, 5, 10)]);
+  }
+  for (const [nome, elenco] of sezioni) {
+    const h = document.createElement("div"); h.className = "zSez"; h.textContent = nome; box.appendChild(h);
+    for (const e of elenco) {
+      const r = document.createElement("div"); r.className = "zRow";
+      const st = statoDex(info, e.sp);
+      const n = document.createElement("span"); n.className = "zNome";
+      n.textContent = nomeSpecie(e.sp);
+      const tag = document.createElement("span"); tag.className = "zTag " + st; tag.textContent = st === "preso" ? "✓ preso" : st === "visto" ? "visto" : "nuovo";
+      const lv = document.createElement("span"); lv.className = "zLv"; lv.textContent = "Lv. " + (e.min === e.max ? e.min : e.min + "–" + e.max);
+      const pc = document.createElement("span"); pc.className = "zPc"; pc.textContent = e.p + "%";
+      r.append(n, tag, lv, pc); box.appendChild(r);
+    }
+  }
+}
+let zonaEraInPausa = false;
+function apriZona() {
+  const emu = window.EJS_emulator;
+  if (!emu || !emu.started) return;
+  zonaEraInPausa = !!emu.paused;
+  controllaNuz();
+  if (!zonaEraInPausa) emu.pause();
+  document.getElementById("zonaPannello").classList.remove("hidden");
+  disegnaZona();
+}
+function chiudiZona() {
+  document.getElementById("zonaPannello").classList.add("hidden");
+  const emu = window.EJS_emulator;
+  if (emu && emu.paused && !zonaEraInPausa) emu.play();
+}
+document.getElementById("zonaBtn").onclick = apriZona;
+document.getElementById("zonaChiudi").onclick = chiudiZona;
+document.getElementById("zonaPannello").addEventListener("click", (e) => { if (e.target.id === "zonaPannello") chiudiZona(); });
+
+// ---------- Lente sul Pokémon avversario durante la battaglia ----------
+function posizionaLente() {
+  const lente = document.getElementById("lente"), cv = document.querySelector("#game canvas");
+  if (!cv) return;
+  const r = cv.getBoundingClientRect();
+  let w = r.width, h = r.height;
+  // l'immagine 3:2 è centrata in orizzontale e allineata in alto
+  if (w / h > 1.5) w = h * 1.5; else h = w / 1.5;
+  const x0 = r.left + (r.width - w) / 2, y0 = r.top;
+  lente.style.left = (x0 + w * (108 / 240)) + "px";        // subito a destra del riquadro del nome avversario
+  lente.style.top = (y0 + h * (14 / 160)) + "px";
+}
+function aggiornaLente() {
+  const lente = document.getElementById("lente"), emu = window.EJS_emulator;
+  const aperto = ["pannello", "nuzPannello", "ivPannello", "zonaPannello"].some(id => !document.getElementById(id).classList.contains("hidden"));
+  if (!emu || !emu.started || emu.paused || aperto) { if (!aperto) lente.classList.add("hidden"); return; }
+  let info;
+  try { caricaTabelle(); info = leggiPartita(emu.gameManager.getState()); } catch (e) { lente.classList.add("hidden"); return; }
+  ultimaLettura = info;
+  if (NUZ.attivo && ++giriNuz % 4 === 0) controllaNuz(false, info);   // controllo Nuzlocke ogni 4 secondi
+  if (info.inBattaglia && info.nemico) { posizionaLente(); lente.classList.remove("hidden"); }
+  else lente.classList.add("hidden");
+}
+setInterval(aggiornaLente, 1000);
+window.addEventListener("resize", () => { if (!document.getElementById("lente").classList.contains("hidden")) posizionaLente(); });
+
 // ================= IV E NATURA =================
 const NATURE = ["Ardita","Schiva","Audace","Decisa","Birbona","Sicura","Docile","Placida","Scaltra","Fiacca","Timida","Lesta","Seria","Allegra","Ingenua",
   "Modesta","Mite","Quieta","Ritrosa","Ardente","Calma","Gentile","Vivace","Cauta","Furba"];
@@ -675,12 +851,19 @@ function introforza(iv) {
   const pw = ((h >> 1) & 1) + 2 * ((a >> 1) & 1) + 4 * ((d >> 1) & 1) + 8 * ((v >> 1) & 1) + 16 * ((sa >> 1) & 1) + 32 * ((sd >> 1) & 1);
   return { tipo: TIPI_INTRO[Math.floor(t * 15 / 63)], potenza: Math.floor(pw * 40 / 63) + 30 };
 }
-function disegnaIv() {
+function disegnaIv(avversario) {
   const box = document.getElementById("ivLista");
   box.textContent = "";
+  document.querySelector("#ivPannello .sheetHead b").textContent = avversario ? "IV del Pokémon avversario" : "IV e natura";
   const info = ultimaLettura;
-  if (!info || !info.squadra.length) { box.textContent = "Entra nella partita, con almeno un Pokémon in squadra, e riapri."; return; }
-  for (const p of info.squadra) {
+  const lista = avversario ? (info && info.nemico ? [info.nemico] : []) : (info ? info.squadra : []);
+  if (!lista.length) { box.textContent = avversario ? "Nessun Pokémon avversario in questo momento." : "Entra nella partita, con almeno un Pokémon in squadra, e riapri."; return; }
+  if (avversario) {
+    const nota = document.createElement("small"); nota.className = "regole";
+    nota.textContent = info.nemico.selvatico ? "Pokémon selvatico: le IV sono già decise, anche se non l'hai ancora catturato." : "Pokémon di un allenatore.";
+    box.appendChild(nota);
+  }
+  for (const p of lista) {
     const c = document.createElement("div"); c.className = "ivCard";
     const h = document.createElement("h3");
     const nome = p.nome && p.nome.toUpperCase() !== nomeSpecie(p.specie).toUpperCase() ? p.nome + " (" + nomeSpecie(p.specie) + ")" : nomeSpecie(p.specie);
@@ -714,21 +897,22 @@ function disegnaIv() {
   }
 }
 let ivEraInPausa = false;
-function apriIv() {
+function apriIv(avversario) {
   const emu = window.EJS_emulator;
   if (!emu || !emu.started) return;
   ivEraInPausa = !!emu.paused;
   controllaNuz();
   if (!ivEraInPausa) emu.pause();
   document.getElementById("ivPannello").classList.remove("hidden");
-  disegnaIv();
+  disegnaIv(avversario === true);
 }
 function chiudiIv() {
   document.getElementById("ivPannello").classList.add("hidden");
   const emu = window.EJS_emulator;
   if (emu && emu.paused && !ivEraInPausa) emu.play();
 }
-document.getElementById("ivBtn").onclick = apriIv;
+document.getElementById("ivBtn").onclick = () => apriIv(false);
+document.getElementById("lente").onclick = () => apriIv(true);
 document.getElementById("ivChiudi").onclick = chiudiIv;
 document.getElementById("ivPannello").addEventListener("click", (e) => { if (e.target.id === "ivPannello") chiudiIv(); });
 
