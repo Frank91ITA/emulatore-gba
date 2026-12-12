@@ -190,9 +190,13 @@
         <button class="sbtn" data-t="pietre">🪨 99 Pietre evolutive (tutte e 6)</button>
         <button class="sbtn" data-t="caramelle">🍬 99 Caramelle Rare</button>
         <button class="sbtn" data-t="master">🟣 99 Master Ball</button>
+        <button class="sbtn" data-t="bacche">🍒 99 Bacche (Cedro, Prugna, Mela, Arancia, Stagna, Ki)</button>
         <button class="sbtn" data-t="cure">💊 99 Ricarica Totale + 99 Revitalizzante Max</button>
         <button class="sbtn" data-t="soldi">💰 Soldi al massimo (999.999)</button>
       </div>
+      <b style="margin-top:6px">🔗 Cavo Link</b>
+      <small>Fa evolvere quando vuoi tu i Pokémon che si evolvono solo con lo scambio. Lo strumento tenuto, se c'è, viene consumato come nello scambio vero.</small>
+      <div id="cavo" class="trucchi"></div>
       <small>Usali durante la partita, mentre puoi muovere il personaggio, poi salva in uno slot.</small>
     </div>
     <div id="msg"></div>
@@ -375,6 +379,7 @@ async function apriPannello() {
   msg("");
   document.getElementById("pannello").classList.remove("hidden");
   disegnaSlot();
+  disegnaCavo();
 }
 function chiudiPannello() {
   document.getElementById("pannello").classList.add("hidden");
@@ -388,8 +393,9 @@ document.getElementById("pannello").addEventListener("click", (e) => { if (e.tar
 // ---------- Trucchi: modifica diretta della borsa nella memoria del gioco (Smeraldo, Gen 3) ----------
 // Lo stato mGBA (dentro l'involucro RetroArch "RASTATE") contiene IWRAM a +0x19000 e WRAM a +0x21000.
 // In IWRAM ci sono i puntatori ai blocchi di salvataggio: SaveBlock1 (borsa, soldi) e SaveBlock2 (chiave di cifratura).
-const TASCHE = { strumenti: { off: 0x560, n: 30 }, ball: { off: 0x650, n: 16 } };
+const TASCHE = { strumenti: { off: 0x560, n: 30 }, ball: { off: 0x650, n: 16 }, bacche: { off: 0x790, n: 46 } };
 const OGGETTI = { MASTER_BALL: 1, RICARICA_TOTALE: 19, REVITALIZZANTE_MAX: 25, CARAMELLA_RARA: 68,
+  BACCASTAGNA: 134, BACCAMELA: 138, BACCARANCIA: 139, BACCAKI: 140, BACCAPRUGNA: 141, BACCACEDRO: 142,
   PIETRASOLARE: 93, PIETRALUNARE: 94, PIETRAFOCAIA: 95, PIETRATUONO: 96, PIETRAIDRICA: 97, PIETRAFOGLIA: 98 };
 function apriMemoria(stato) {
   const st = new Uint8Array(stato);
@@ -442,6 +448,9 @@ const TRUCCHI = {
   caramelle: { ok: "99 Caramelle Rare nello Zaino!", fai: (m) => metti(m, "strumenti", OGGETTI.CARAMELLA_RARA, 99) },
   master: { ok: "99 Master Ball nello Zaino!", fai: (m) => metti(m, "ball", OGGETTI.MASTER_BALL, 99) },
   cure: { ok: "Cure aggiunte allo Zaino!", fai: (m) => { metti(m, "strumenti", OGGETTI.RICARICA_TOTALE, 99); metti(m, "strumenti", OGGETTI.REVITALIZZANTE_MAX, 99); } },
+  bacche: { ok: "99 Bacche nello Zaino!", fai: (m) => {
+    for (const id of [OGGETTI.BACCACEDRO, OGGETTI.BACCAPRUGNA, OGGETTI.BACCAMELA, OGGETTI.BACCARANCIA, OGGETTI.BACCASTAGNA, OGGETTI.BACCAKI]) metti(m, "bacche", id, 99);
+  } },
   soldi: { ok: "Soldi: 999.999 ₽", fai: (m) => m.dv.setUint32(m.sb1 + 0x490, (999999 ^ m.key) >>> 0, true) }
 };
 document.querySelectorAll(".trucchi [data-t]").forEach((btn) => {
@@ -461,6 +470,105 @@ document.querySelectorAll(".trucchi [data-t]").forEach((btn) => {
     }
   };
 });
+
+// ================= CAVO LINK: evoluzioni per scambio =================
+const EVO_SCAMBIO = [
+  { da: 64, a: 65 }, { da: 67, a: 68 }, { da: 75, a: 76 }, { da: 93, a: 94 },
+  { da: 95, a: 208, ogg: 199 }, { da: 123, a: 212, ogg: 199 }, { da: 61, a: 186, ogg: 187 }, { da: 79, a: 199, ogg: 187 },
+  { da: 117, a: 230, ogg: 201 }, { da: 137, a: 233, ogg: 218 }, { da: 373, a: 374, ogg: 192 }, { da: 373, a: 375, ogg: 193 }
+];
+function baseStats(sp) {
+  const T = caricaTabelle();
+  if (T.base === undefined) T.base = cercaBytes(T.rom, [45, 49, 49, 45, 65, 65]);
+  if (T.base < 0) throw new Error("base");
+  const o = T.base + (sp - 1) * 28, r = T.rom;
+  return [r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4], r[o + 5]]; // PS, Att, Dif, Vel, AttSp, DifSp
+}
+function evolviNelloStato(stato, indice, verso) {
+  const m = apriMemoria(stato), dv = m.dv, u8 = m.st;
+  const tid = dv.getUint32(m.sb2 + 0x0A, true);
+  const info = leggiPartita(stato);
+  const p = info.squadra[indice];
+  if (!p) throw new Error("pokemon");
+  // trova la struttura in memoria (stesso PID e ID allenatore)
+  let off = -1;
+  for (let o = m.EW; o < m.EW + m.EWSZ - 100; o += 4) {
+    if (o >= m.sb1 && o < m.sb1 + 0x3D88) continue;
+    if (dv.getUint32(o, true) === p.pid && dv.getUint32(o + 4, true) === p.ot && u8[o + 0x54] === p.livello) { off = o; break; }
+  }
+  if (off < 0) throw new Error("struttura");
+  const pid = p.pid, chiave = (pid ^ p.ot) >>> 0, d = new DataView(new ArrayBuffer(48));
+  for (let i = 0; i < 48; i += 4) d.setUint32(i, (dv.getUint32(off + 32 + i, true) ^ chiave) >>> 0, true);
+  const ord = ORDINI[pid % 24], pos = (c) => ord.indexOf(c) * 12;
+  const vecchia = d.getUint16(pos("G"), true);
+  const evo = EVO_SCAMBIO.find(e => e.da === vecchia && e.a === verso);
+  if (!evo) throw new Error("non evolve");
+  d.setUint16(pos("G"), verso, true);
+  const tenuto = d.getUint16(pos("G") + 2, true);
+  if (evo.ogg && tenuto === evo.ogg) d.setUint16(pos("G") + 2, 0, true);       // consuma lo strumento
+  // ricalcolo statistiche (formule Gen 3)
+  const L = u8[off + 0x54], b = baseStats(verso);
+  const ivw = d.getUint32(pos("M") + 4, true), iv = [0, 5, 10, 15, 20, 25].map(sh => (ivw >>> sh) & 31);
+  const ev = [0, 1, 2, 3, 4, 5].map(k => d.getUint8(pos("E") + k));            // PS, Att, Dif, Vel, AttSp, DifSp
+  const nat = natura(pid), natIdx = [-1, 0, 1, 2, 3, 4];
+  const stat = b.map((bs, k) => {
+    const x = Math.floor((2 * bs + iv[k] + Math.floor(ev[k] / 4)) * L / 100);
+    if (k === 0) return x + L + 10;
+    let v = x + 5;
+    if (natIdx[k] === nat.su) v = Math.floor(v * 110 / 100); else if (natIdx[k] === nat.giu) v = Math.floor(v * 90 / 100);
+    return v;
+  });
+  const vecchioMax = dv.getUint16(off + 0x58, true), ps = dv.getUint16(off + 0x56, true);
+  dv.setUint16(off + 0x58, stat[0], true);
+  dv.setUint16(off + 0x56, ps === 0 ? 0 : Math.max(1, Math.min(stat[0], ps + stat[0] - vecchioMax)), true);
+  // ordine in memoria: Att, Dif, Vel, AttSp, DifSp
+  [stat[1], stat[2], stat[3], stat[4], stat[5]].forEach((v, k) => dv.setUint16(off + 0x5A + k * 2, v, true));
+  // soprannome: se era il nome della specie, diventa il nome della nuova specie
+  const T = caricaTabelle(), base = cercaBytes(T.rom, [...codificaGen3("BULBASAUR"), 0xFF]) - 11;
+  if (testoGen3(u8, off + 8, 10) === testoGen3(T.rom, base + vecchia * 11, 11)) for (let i = 0; i < 10; i++) u8[off + 8 + i] = T.rom[base + verso * 11 + i];
+  // cifratura e checksum
+  let somma = 0;
+  for (let i = 0; i < 48; i += 2) somma = (somma + d.getUint16(i, true)) & 0xFFFF;
+  dv.setUint16(off + 28, somma, true);
+  for (let i = 0; i < 48; i += 4) dv.setUint32(off + 32 + i, (d.getUint32(i, true) ^ chiave) >>> 0, true);
+  // Pokédex: visto e catturato (le copie dei "visti" devono restare uguali)
+  if (T.naz !== null) {
+    const nz = T.rom[T.naz + (verso - 1) * 2] | (T.rom[T.naz + (verso - 1) * 2 + 1] << 8);
+    if (nz) {
+      const i = (nz - 1) >> 3, bit = 1 << ((nz - 1) & 7);
+      const copie = [m.sb2 + 0x5C, m.sb1 + 0x988, m.sb1 + 0x3B24];
+      const uguali = copie.every(c => { for (let k = 0; k < 52; k++) if (u8[c + k] !== u8[copie[0] + k]) return false; return true; });
+      u8[m.sb2 + 0x28 + i] |= bit;
+      if (uguali) copie.forEach(c => u8[c + i] |= bit);
+    }
+  }
+  return { st: u8, nome: p.nome || nomeSpecie(vecchia), nuovo: nomeSpecie(verso) };
+}
+function disegnaCavo() {
+  const box = document.getElementById("cavo");
+  box.textContent = "";
+  let info;
+  try { caricaTabelle(); info = leggiPartita(window.EJS_emulator.gameManager.getState()); } catch (e) { box.textContent = "Entra nella partita per vedere la squadra."; return; }
+  let trovati = 0;
+  info.squadra.forEach((p, i) => {
+    for (const e of EVO_SCAMBIO.filter(e => e.da === p.specie)) {
+      trovati++;
+      const b = document.createElement("button"); b.className = "sbtn";
+      b.textContent = "Evolvi " + (p.nome || nomeSpecie(p.specie)) + " → " + nomeSpecie(e.a);
+      b.onclick = () => {
+        const emu = window.EJS_emulator;
+        try {
+          const r = evolviNelloStato(emu.gameManager.getState(), i, e.a);
+          emu.gameManager.loadState(r.st);
+          chiudiPannello();
+          emu.displayMessage(r.nome + " si è evoluto in " + r.nuovo + "!");
+        } catch (err) { msg("Evoluzione non riuscita: riprova mentre puoi muovere il personaggio."); }
+      };
+      box.appendChild(b);
+    }
+  });
+  if (!trovati) { const n = document.createElement("small"); n.textContent = "Nessun Pokémon in squadra si evolve con lo scambio."; box.appendChild(n); }
+}
 
 // ================= NUZLOCKE (Smeraldo) =================
 // Testo Gen 3 → caratteri (europeo)
